@@ -1,0 +1,17 @@
+# secrets
+.env
+*.env.local
+
+# dépendances
+node_modules/
+backend/vendor/
+
+# build / OS
+dist/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+__pycache__/
+.venv/

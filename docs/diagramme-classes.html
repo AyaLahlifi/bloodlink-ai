@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagramme de classes</title>
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#fafafa;color:#1f2937}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:16px 24px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0}
+h1{font-size:18px;margin:0}
+button{background:#c62828;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;margin-left:8px}
+button.sec{background:#fff;color:#c62828;border:1px solid #c62828}
+main{padding:24px;overflow:auto}
+</style></head><body>
+<header><h1>BloodLink AI &middot; diagramme de classes (v2)</h1>
+<div><button class="sec" id="svg">Télécharger SVG</button><button id="png">Télécharger PNG</button></div></header>
+<main><pre class="mermaid" id="d">
+classDiagram
+direction TB
+
+class Utilisateur {
+  -int idUtilisateur
+  -string nom
+  -string prenom
+  -string email
+  -string motDePasse
+  -string telephone
+  -string ville
+  -string role
+  +seConnecter() bool
+  +seDeconnecter() void
+  +modifierProfil() void
+  +changerMotDePasse() void
+}
+
+class Donneur {
+  -string groupeSanguin
+  -string sexe
+  -date dateNaissance
+  -string disponibilites
+  -bool alertesActivees
+  +consulterBesoins() List~DemandeSang~
+  +reserverCreneau(Creneau c) RendezVous
+  +annulerRendezVous(RendezVous r) void
+  +consulterHistorique() List~Don~
+  +dateDernierDon() date
+  +estEligible(date jour) bool
+}
+
+class ResponsableCentre {
+  -string fonction
+  +gererStocks() void
+  +publierDemande() DemandeSang
+  +consulterRendezVous() List~RendezVous~
+  +consulterPrevisions() List~PrevisionDemande~
+  +validerSuggestion(SuggestionIA s) void
+  +rejeterSuggestion(SuggestionIA s) void
+}
+
+class PersonnelMedical {
+  -string specialite
+  +verifierInfosDonneur(Donneur d) void
+  +validerDon(Don d) void
+  +consulterDossierDonneur(Donneur d) void
+}
+
+class Administrateur {
+  +gererComptes() void
+  +attribuerRole(Utilisateur u, string role) void
+  +supprimerUtilisateur(Utilisateur u) void
+  +consulterRapports() void
+}
+
+class CentreTransfusion {
+  -int idCentre
+  -string nom
+  -string ville
+  -string adresse
+  +consulterStocks() List~Stock~
+  +consulterRendezVous() List~RendezVous~
+}
+
+class Stock {
+  -int idStock
+  -string groupeSanguin
+  -int quantite
+  -int seuil
+  -datetime dateMiseAJour
+  +mettreAJour(int quantite) void
+  +estCritique() bool
+}
+
+class DemandeSang {
+  -int idDemande
+  -string groupeSanguin
+  -int quantite
+  -string urgence
+  -string ville
+  -datetime dateDemande
+  -datetime dateLimite
+  -string message
+  -string statut
+  +publier() void
+  +modifier() void
+  +cloturer(string statut) void
+  +notifierDonneursEligibles() int
+}
+
+class Campagne {
+  -int idCampagne
+  -string titre
+  -string lieu
+  -date dateDebut
+  -date dateFin
+  +publier() void
+  +consulter() void
+}
+
+class Creneau {
+  -int idCreneau
+  -datetime debut
+  -datetime fin
+  -int capacite
+  +placesRestantes() int
+}
+
+class RendezVous {
+  -int idRdv
+  -datetime dateReservation
+  -string statut
+  +reserver() void
+  +confirmer() void
+  +annuler() void
+}
+
+class Don {
+  -int idDon
+  -date dateDon
+  -string groupeSanguin
+  -int volumeMl
+  -string statut
+  +enregistrer() void
+  +valider() void
+}
+
+class Notification {
+  -int idNotification
+  -string type
+  -string message
+  -datetime dateEnvoi
+  -bool lue
+  +envoyer() void
+  +marquerCommeLue() void
+}
+
+class PrevisionDemande {
+  -int idPrevision
+  -string groupeSanguin
+  -date dateCible
+  -float quantitePrevue
+  -datetime dateGeneration
+  +enregistrer() void
+  +consulter() PrevisionDemande
+}
+
+class SuggestionIA {
+  -int idSuggestion
+  -string type
+  -string texteAlerte
+  -string actionsProposees
+  -string priorite
+  -string statut
+  -datetime dateCreation
+  +valider() void
+  +rejeter() void
+}
+
+Utilisateur &lt;|-- Donneur
+Utilisateur &lt;|-- ResponsableCentre
+Utilisateur &lt;|-- PersonnelMedical
+Utilisateur &lt;|-- Administrateur
+
+CentreTransfusion &quot;1&quot; -- &quot;1..*&quot; ResponsableCentre : emploie
+CentreTransfusion &quot;1&quot; -- &quot;0..*&quot; PersonnelMedical : emploie
+CentreTransfusion &quot;1&quot; -- &quot;0..*&quot; Stock : gère
+CentreTransfusion &quot;1&quot; -- &quot;0..*&quot; DemandeSang : concerne
+CentreTransfusion &quot;1&quot; -- &quot;0..*&quot; Campagne : organise
+CentreTransfusion &quot;1&quot; -- &quot;0..*&quot; Creneau : propose
+CentreTransfusion &quot;1&quot; -- &quot;0..*&quot; Don : collecte
+CentreTransfusion &quot;1&quot; -- &quot;0..*&quot; PrevisionDemande : possède
+
+ResponsableCentre &quot;1&quot; -- &quot;0..*&quot; DemandeSang : publie
+ResponsableCentre &quot;1&quot; -- &quot;0..*&quot; SuggestionIA : valide ou rejette
+
+Campagne &quot;0..1&quot; -- &quot;0..*&quot; Creneau : regroupe
+Creneau &quot;1&quot; -- &quot;0..*&quot; RendezVous : est réservé par
+Donneur &quot;1&quot; -- &quot;0..*&quot; RendezVous : réserve
+DemandeSang &quot;0..1&quot; -- &quot;0..*&quot; RendezVous : répond à
+RendezVous &quot;1&quot; -- &quot;0..1&quot; Don : aboutit à
+
+Donneur &quot;1&quot; -- &quot;0..*&quot; Don : effectue
+PersonnelMedical &quot;0..1&quot; -- &quot;0..*&quot; Don : valide
+
+Donneur &quot;1&quot; -- &quot;0..*&quot; Notification : reçoit
+DemandeSang &quot;0..1&quot; -- &quot;0..*&quot; Notification : déclenche
+RendezVous &quot;0..1&quot; -- &quot;0..*&quot; Notification : concerne
+
+DemandeSang &quot;0..*&quot; -- &quot;0..*&quot; PrevisionDemande : sert de base à
+PrevisionDemande &quot;0..1&quot; -- &quot;0..*&quot; SuggestionIA : motive
+DemandeSang &quot;0..1&quot; -- &quot;0..*&quot; SuggestionIA : message d&#x27;alerte pour
+</pre></main>
+<!-- Généré depuis diagramme-classes.md : modifier le .md puis relancer la génération -->
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:false,theme:"base",themeVariables:{primaryColor:"#FDECEC",primaryBorderColor:"#C62828",primaryTextColor:"#1F2937",lineColor:"#6B7280",fontFamily:"Inter, Arial, sans-serif"},class:{hideEmptyMembersBox:true}});
+await mermaid.run({nodes:[document.getElementById("d")]});
+const svg=()=>document.querySelector("#d svg");
+const dl=(href,name)=>{const a=document.createElement("a");a.href=href;a.download=name;a.click();};
+document.getElementById("svg").onclick=()=>{const s=new XMLSerializer().serializeToString(svg());dl(URL.createObjectURL(new Blob([s],{type:"image/svg+xml"})),"diagramme-classes.svg");};
+document.getElementById("png").onclick=()=>{const el=svg(),b=el.getBBox?el.viewBox.baseVal:null,w=b.width,h=b.height,k=3;
+ const c=Object.assign(document.createElement("canvas"),{width:w*k,height:h*k}),x=c.getContext("2d");
+ const s=new XMLSerializer().serializeToString(el).replace(/<svg /,`<svg width="${w}" height="${h}" `);
+ const img=new Image();img.onload=()=>{x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);dl(c.toDataURL("image/png"),"diagramme-classes.png");};
+ img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(s);};
+</script></body></html>

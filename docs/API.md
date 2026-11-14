@@ -1,0 +1,65 @@
+# Contrat d'API (backend ↔ frontend)
+
+Base : `http://localhost:8000/api` · En-têtes : `Accept: application/json` et `Authorization: Bearer <token>` (sauf routes publiques).
+Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `develop`. **Aya met ce fichier à jour dans chaque PR backend.**
+
+## Auth et profil
+
+| Statut | Méthode | Route | Rôle | Corps → Réponse |
+|---|---|---|---|---|
+| ⏳ | POST | `/register` | public | `{name, email, password, password_confirmation, phone, city, blood_group, sex, birth_date}` → `{token, user}` |
+| ⏳ | POST | `/login` | public | `{email, password}` → `{token, user}` |
+| ⏳ | GET | `/me` | connecté | → `user` (avec `donor_profile` si donneur) |
+| ⏳ | PUT | `/me` | connecté | champs du profil → `user` |
+| ⏳ | POST | `/logout` | connecté | → 204 |
+
+## Besoins et stocks
+
+| Statut | Méthode | Route | Rôle | Corps → Réponse |
+|---|---|---|---|---|
+| ⏳ | GET | `/needs?city=&blood_group=` | public | → liste des demandes `ouverte` |
+| ⏳ | POST | `/needs` | responsable | `{blood_group, quantity, urgency, deadline_at, message}` → demande + `notified_count` |
+| ⏳ | PATCH | `/needs/{id}` | responsable | `{status}` (clôturer) |
+| ⏳ | GET | `/needs/eligible-donors/count` | responsable | `?blood_group&city&deadline_at` → `{count}` |
+| ⏳ | GET | `/stocks` | responsable | → stocks du centre `[{id, blood_group, quantity, threshold, level: "suffisant" \| "faible" \| "critique", updated_at}]` |
+| ⏳ | PUT | `/stocks/{id}` | responsable | `{quantity, threshold?}` → stock |
+
+## Donneur
+
+| Statut | Méthode | Route | Rôle | Corps → Réponse |
+|---|---|---|---|---|
+| ⏳ | GET | `/my/notifications` | donneur | → liste paginée `{id, type, message, blood_request, appointment, read_at, created_at}` |
+| ⏳ | PATCH | `/my/notifications/{id}/read` | donneur | → 204 |
+| ⏳ | GET | `/my/eligibility` | donneur | → `{eligible, next_possible_date, last_donation_at}` |
+| ⏳ | GET | `/slots?center_id=&blood_request_id=` | donneur | → créneaux avec `remaining` |
+| ⏳ | POST | `/appointments` | donneur | `{slot_id, blood_request_id?}` → RDV (422 si non éligible ou complet) |
+| ⏳ | PATCH | `/appointments/{id}/cancel` | donneur | → RDV |
+| ⏳ | GET | `/my/appointments` | donneur | → RDV à venir et passés |
+| ⏳ | GET | `/my/donations` | donneur | → historique des dons |
+
+## Responsable : tableau de bord et IA
+
+| Statut | Méthode | Route | Rôle | Corps → Réponse |
+|---|---|---|---|---|
+| ⏳ | GET | `/dashboard` | responsable | → `{stats:{total_stock, open_requests, today_appointments, alerts}, stocks_by_group, demand_series, today_appointments}` |
+| ⏳ | GET | `/appointments?date=` | responsable | → RDV du centre |
+| ⏳ | PATCH | `/appointments/{id}` | responsable, personnel | `{status}` |
+| ⏳ | POST | `/donations` | personnel | `{appointment_id, volume_ml}` → don |
+| ⏳ | POST | `/ai/suggestions` | responsable | `{blood_group, quantity, urgency, city}` → `{id, alert_text, proposed_actions[], fallback: bool}` |
+| ⏳ | PATCH | `/ai/suggestions/{id}` | responsable | `{status: "validee" \| "rejetee", alert_text?}` |
+| ⏳ | GET | `/forecasts?blood_group=` | responsable | → `{history:[{date, quantity}], forecast:[{date, predicted}]}` |
+
+## Admin
+
+| Statut | Méthode | Route | Rôle | Corps → Réponse |
+|---|---|---|---|---|
+| ⏳ | GET | `/users?role=` | admin | → liste paginée |
+| ⏳ | PATCH | `/users/{id}` | admin | `{role, center_id?}` |
+| ⏳ | DELETE | `/users/{id}` | admin | → 204 |
+
+## Formats communs
+
+- Dates : ISO 8601 (`2026-11-20T09:30:00+01:00`). C'est React qui les formate en français.
+- Erreur de validation (422) : `{ "message": "…", "errors": { "champ": ["…"] } }`
+- 401 : non connecté → React redirige vers `/login`. 403 : mauvais rôle.
+- Listes paginées : `{ data: [...], meta: { current_page, last_page, total } }`
