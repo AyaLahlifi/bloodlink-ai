@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Enums\BloodGroup;
+use App\Enums\BloodRequestStatus;
+use App\Enums\Urgency;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\BloodRequestResource;
+use App\Models\BloodRequest;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Besoins en sang : consultation publique (US2) et publication par un responsable (US4).
+ */
+class NeedController extends Controller
+{
+    /**
+     * Liste publique des demandes ouvertes et non dépassées, les plus urgentes d'abord.
+     * Filtres optionnels : ?city=Casablanca&blood_group=O%2B&center_id=1
+     */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $filters = $request->validate([
+            'city' => ['sometimes', 'string', 'max:100'],
+            'blood_group' => ['sometimes', Rule::enum(BloodGroup::class)],
+            'center_id' => ['sometimes', 'integer'],
+        ]);
+
+        $needs = BloodRequest::with('center')
+            ->where('status', BloodRequestStatus::Open)
+            ->where('deadline_at', '>', now())
+            ->when($filters['city'] ?? null, fn ($query, $city) => $query->where('city', $city))
+            ->when($filters['blood_group'] ?? null, fn ($query, $group) => $query->where('blood_group', $group))
+            ->when($filters['center_id'] ?? null, fn ($query, $id) => $query->where('center_id', $id))
+            ->orderBy('deadline_at')
+            ->get();
+
+        return BloodRequestResource::collection($needs);
+    }
+
+    /**
+     * Publie une demande pour le centre du responsable connecté.
+     * Sans date limite, elle est calculée à partir de l'urgence (24h → maintenant + 24 heures).
+     * L'envoi des alertes aux donneurs éligibles arrive avec US12 : notified_count vaut 0 pour l'instant.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $center = $request->user()->center;
+        abort_unless($center !== null, 403, "Votre compte n'est rattaché à aucun centre.");
+
+        $data = $request->validate([
+            'blood_group' => ['required', Rule::enum(BloodGroup::class)],
+            'quantity' => ['required', 'integer', 'min:1', 'max:1000'],
+            'urgency' => ['required', Rule::enum(Urgency::class)],
+            'deadline_at' => ['sometimes', 'nullable', 'date', 'after:now'],
+            'city' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'message' => ['sometimes', 'nullable', 'string', 'max:500'],
+        ]);
+
+        $need = BloodRequest::create([
+            'center_id' => $center->id,
+            'created_by' => $request->user()->id,
+            'blood_group' => $data['blood_group'],
+            'quantity' => $data['quantity'],
+            'urgency' => $data['urgency'],
+            'city' => $data['city'] ?? $center->city,
+            'message' => $data['message'] ?? null,
+            'status' => BloodRequestStatus::Open,
+            'requested_at' => now(),
+            'deadline_at' => $data['deadline_at'] ?? now()->addHours(Urgency::from($data['urgency'])->hours()),
+            'notified_count' => 0,
+        ]);
+
+        return (new BloodRequestResource($need->load('center')))->response()->setStatusCode(201);
+    }
+
+    /**
+     * Clôture une demande ouverte de son centre : « satisfaite » ou « annulee ».
+     */
+    public function update(Request $request, BloodRequest $bloodRequest): BloodRequestResource
+    {
+        abort_unless($bloodRequest->center_id === $request->user()->center_id, 403, 'Cette demande appartient à un autre centre.');
+
+        $data = $request->validate([
+            'status' => ['required', Rule::in([BloodRequestStatus::Fulfilled->value, BloodRequestStatus::Cancelled->value])],
+        ]);
+
+        if ($bloodRequest->status !== BloodRequestStatus::Open) {
+            throw ValidationException::withMessages([
+                'status' => ['Cette demande est déjà clôturée.'],
+            ]);
+        }
+
+        $bloodRequest->update($data);
+
+        return new BloodRequestResource($bloodRequest->load('center'));
+    }
+}

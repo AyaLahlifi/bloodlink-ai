@@ -19,6 +19,9 @@ class Stock extends Model
     /** @use HasFactory<StockFactory> */
     use HasFactory;
 
+    /** Part du seuil en dessous de laquelle le stock devient critique. */
+    public const CRITICAL_RATIO = 0.75;
+
     /**
      * @return array<string, string>
      */
@@ -29,6 +32,21 @@ class Stock extends Model
             'quantity' => 'integer',
             'threshold' => 'integer',
         ];
+    }
+
+    /**
+     * Niveau affiché dans l'écran Stocks :
+     * - suffisant : la quantité atteint le seuil ;
+     * - faible : sous le seuil ;
+     * - critique : sous 75 % du seuil (ex. 6 poches pour un seuil de 10).
+     */
+    public function level(): string
+    {
+        return match (true) {
+            $this->quantity >= $this->threshold => 'suffisant',
+            $this->quantity >= $this->threshold * self::CRITICAL_RATIO => 'faible',
+            default => 'critique',
+        };
     }
 
     /**

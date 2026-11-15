@@ -17,12 +17,12 @@ Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `dev
 
 | Statut | Méthode | Route | Rôle | Corps → Réponse |
 |---|---|---|---|---|
-| ⏳ | GET | `/needs?city=&blood_group=` | public | → liste des demandes `ouverte` |
-| ⏳ | POST | `/needs` | responsable | `{blood_group, quantity, urgency, deadline_at, message}` → demande + `notified_count` |
-| ⏳ | PATCH | `/needs/{id}` | responsable | `{status}` (clôturer) |
+| ✅ | GET | `/needs?city=&blood_group=` | public | → liste des demandes `ouverte` non dépassées, les plus urgentes d'abord `[{id, blood_group, quantity, urgency, city, message, status, requested_at, deadline_at, notified_count, center:{id, name, city}}]` (filtre `center_id` aussi accepté) |
+| ✅ | POST | `/needs` | responsable | `{blood_group, quantity, urgency: "24h" \| "48h" \| "72h", deadline_at?, city?, message?}` → demande (201). Sans `deadline_at` : maintenant + urgence. `notified_count` reste à 0 tant que les alertes (US12) ne sont pas livrées |
+| ✅ | PATCH | `/needs/{id}` | responsable | `{status: "satisfaite" \| "annulee"}` → demande (422 si déjà clôturée) |
 | ⏳ | GET | `/needs/eligible-donors/count` | responsable | `?blood_group&city&deadline_at` → `{count}` |
-| ⏳ | GET | `/stocks` | responsable | → stocks du centre `[{id, blood_group, quantity, threshold, level: "suffisant" \| "faible" \| "critique", updated_at}]` |
-| ⏳ | PUT | `/stocks/{id}` | responsable | `{quantity, threshold?}` → stock |
+| ✅ | GET | `/stocks` | responsable | → stocks du centre `[{id, blood_group, quantity, threshold, level: "suffisant" \| "faible" \| "critique", updated_at}]` |
+| ✅ | PUT | `/stocks/{id}` | responsable | `{quantity, threshold?}` → stock |
 
 ## Donneur
 
