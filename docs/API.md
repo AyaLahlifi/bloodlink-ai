@@ -7,11 +7,11 @@ Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `dev
 
 | Statut | Méthode | Route | Rôle | Corps → Réponse |
 |---|---|---|---|---|
-| ⏳ | POST | `/register` | public | `{name, email, password, password_confirmation, phone, city, blood_group, sex, birth_date}` → `{token, user}` |
-| ⏳ | POST | `/login` | public | `{email, password}` → `{token, user}` |
-| ⏳ | GET | `/me` | connecté | → `user` (avec `donor_profile` si donneur) |
-| ⏳ | PUT | `/me` | connecté | champs du profil → `user` |
-| ⏳ | POST | `/logout` | connecté | → 204 |
+| ✅ | POST | `/register` | public | `{name, email, password, password_confirmation, phone, city, blood_group, sex, birth_date}` → `{token, user}` |
+| ✅ | POST | `/login` | public | `{email, password}` → `{token, user}` |
+| ✅ | GET | `/me` | connecté | → `user` (avec `donor_profile` si donneur) |
+| ✅ | PUT | `/me` | connecté | `{name?, phone?, city?, blood_group?, sex?, birth_date?, availability?, alerts_enabled?}` → `user` |
+| ✅ | POST | `/logout` | connecté | → 204 |
 
 ## Besoins et stocks
 
@@ -53,9 +53,9 @@ Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `dev
 
 | Statut | Méthode | Route | Rôle | Corps → Réponse |
 |---|---|---|---|---|
-| ⏳ | GET | `/users?role=` | admin | → liste paginée |
-| ⏳ | PATCH | `/users/{id}` | admin | `{role, center_id?}` |
-| ⏳ | DELETE | `/users/{id}` | admin | → 204 |
+| ✅ | GET | `/users?role=` | admin | → liste paginée |
+| ✅ | PATCH | `/users/{id}` | admin | `{role, center_id?}` → `user` (`center_id` obligatoire pour `responsable` et `personnel_medical`) |
+| ✅ | DELETE | `/users/{id}` | admin | → 204 |
 
 ## Formats communs
 
