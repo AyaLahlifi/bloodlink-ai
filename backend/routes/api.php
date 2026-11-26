@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\EligibilityController;
 use App\Http\Controllers\Api\NeedController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\StockController;
@@ -24,8 +25,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:responsable')->group(function () {
         Route::get('/stocks', [StockController::class, 'index']);
         Route::put('/stocks/{stock}', [StockController::class, 'update']);
+        Route::get('/needs/eligible-donors/count', [NeedController::class, 'eligibleDonorsCount']);
         Route::post('/needs', [NeedController::class, 'store']);
         Route::patch('/needs/{bloodRequest}', [NeedController::class, 'update']);
+    });
+    // Donneur
+    Route::middleware('role:donneur')->group(function () {
+        Route::get('/my/eligibility', [EligibilityController::class, 'show']);
     });
 
     // Admin

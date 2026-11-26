@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Jobs\NotifyEligibleDonors;
+use App\Services\EligibilityService;
+use Illuminate\Support\Carbon;
+
 use App\Enums\BloodGroup;
 use App\Enums\BloodRequestStatus;
 use App\Enums\Urgency;
@@ -46,7 +50,6 @@ class NeedController extends Controller
     /**
      * Publie une demande pour le centre du responsable connecté.
      * Sans date limite, elle est calculée à partir de l'urgence (24h → maintenant + 24 heures).
-     * L'envoi des alertes aux donneurs éligibles arrive avec US12 : notified_count vaut 0 pour l'instant.
      */
     public function store(Request $request): JsonResponse
     {
@@ -76,7 +79,37 @@ class NeedController extends Controller
             'notified_count' => 0,
         ]);
 
-        return (new BloodRequestResource($need->load('center')))->response()->setStatusCode(201);
+                // US12 : alerte les donneurs éligibles (immédiat avec QUEUE_CONNECTION=sync)
+        NotifyEligibleDonors::dispatch($need);
+
+        return (new BloodRequestResource($need->refresh()->load('center')))->response()->setStatusCode(201);
+    }
+
+        /**
+     * Aperçu avant publication : combien de donneurs seraient alertés.
+     * ?blood_group=O%2B&city=Casablanca&deadline_at=… (ou &urgency=48h)
+     */
+    public function eligibleDonorsCount(Request $request, EligibilityService $eligibility): JsonResponse
+    {
+        $center = $request->user()->center;
+        abort_unless($center !== null, 403, "Votre compte n'est rattaché à aucun centre.");
+
+        $data = $request->validate([
+            'blood_group' => ['required', Rule::enum(BloodGroup::class)],
+            'city' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'deadline_at' => ['sometimes', 'nullable', 'date', 'after:now'],
+            'urgency' => ['sometimes', Rule::enum(Urgency::class)],
+        ]);
+
+        $deadline = isset($data['deadline_at'])
+            ? Carbon::parse($data['deadline_at'])
+            : now()->addHours(Urgency::from($data['urgency'] ?? '24h')->hours());
+
+        $count = $eligibility
+            ->eligibleDonors($data['blood_group'], $data['city'] ?? $center->city, $deadline)
+            ->count();
+
+        return response()->json(['count' => $count]);
     }
 
     /**

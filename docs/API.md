@@ -5,57 +5,57 @@ Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `dev
 
 ## Auth et profil
 
-| Statut | Méthode | Route | Rôle | Corps → Réponse |
-|---|---|---|---|---|
-| ✅ | POST | `/register` | public | `{name, email, password, password_confirmation, phone, city, blood_group, sex, birth_date}` → `{token, user}` |
-| ✅ | POST | `/login` | public | `{email, password}` → `{token, user}` |
-| ✅ | GET | `/me` | connecté | → `user` (avec `donor_profile` si donneur) |
-| ✅ | PUT | `/me` | connecté | `{name?, phone?, city?, blood_group?, sex?, birth_date?, availability?, alerts_enabled?}` → `user` |
-| ✅ | POST | `/logout` | connecté | → 204 |
+| Statut | Méthode | Route       | Rôle     | Corps → Réponse                                                                                               |
+| ------ | ------- | ----------- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| ✅     | POST    | `/register` | public   | `{name, email, password, password_confirmation, phone, city, blood_group, sex, birth_date}` → `{token, user}` |
+| ✅     | POST    | `/login`    | public   | `{email, password}` → `{token, user}`                                                                         |
+| ✅     | GET     | `/me`       | connecté | → `user` (avec `donor_profile` si donneur)                                                                    |
+| ✅     | PUT     | `/me`       | connecté | `{name?, phone?, city?, blood_group?, sex?, birth_date?, availability?, alerts_enabled?}` → `user`            |
+| ✅     | POST    | `/logout`   | connecté | → 204                                                                                                         |
 
 ## Besoins et stocks
 
-| Statut | Méthode | Route | Rôle | Corps → Réponse |
-|---|---|---|---|---|
-| ✅ | GET | `/needs?city=&blood_group=` | public | → liste des demandes `ouverte` non dépassées, les plus urgentes d'abord `[{id, blood_group, quantity, urgency, city, message, status, requested_at, deadline_at, notified_count, center:{id, name, city}}]` (filtre `center_id` aussi accepté) |
-| ✅ | POST | `/needs` | responsable | `{blood_group, quantity, urgency: "24h" \| "48h" \| "72h", deadline_at?, city?, message?}` → demande (201). Sans `deadline_at` : maintenant + urgence. `notified_count` reste à 0 tant que les alertes (US12) ne sont pas livrées |
-| ✅ | PATCH | `/needs/{id}` | responsable | `{status: "satisfaite" \| "annulee"}` → demande (422 si déjà clôturée) |
-| ⏳ | GET | `/needs/eligible-donors/count` | responsable | `?blood_group&city&deadline_at` → `{count}` |
-| ✅ | GET | `/stocks` | responsable | → stocks du centre `[{id, blood_group, quantity, threshold, level: "suffisant" \| "faible" \| "critique", updated_at}]` |
-| ✅ | PUT | `/stocks/{id}` | responsable | `{quantity, threshold?}` → stock |
+| Statut | Méthode | Route                          | Rôle        | Corps → Réponse                                                                                                                                                                                                                                                                                |
+| ------ | ------- | ------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ✅     | GET     | `/needs?city=&blood_group=`    | public      | → liste des demandes `ouverte` non dépassées, les plus urgentes d'abord `[{id, blood_group, quantity, urgency, city, message, status, requested_at, deadline_at, notified_count, center:{id, name, city}}]` (filtre `center_id` aussi accepté)                                                 |
+| ✅     | POST    | `/needs`                       | responsable | `{blood_group, quantity, urgency: "24h" \| "48h" \| "72h", deadline_at?, city?, message?}` → demande (201). Sans `deadline_at` : maintenant + urgence. La publication alerte automatiquement les donneurs éligibles (US12) ; la réponse contient `notified_count` (nombre de donneurs alertés) |
+| ✅     | PATCH   | `/needs/{id}`                  | responsable | `{status: "satisfaite" \| "annulee"}` → demande (422 si déjà clôturée)                                                                                                                                                                                                                         |
+| ✅     | GET     | `/needs/eligible-donors/count` | responsable | `?blood_group&city&deadline_at` → `{count}`                                                                                                                                                                                                                                                    |
+| ✅     | GET     | `/stocks`                      | responsable | → stocks du centre `[{id, blood_group, quantity, threshold, level: "suffisant" \| "faible" \| "critique", updated_at}]`                                                                                                                                                                        |
+| ✅     | PUT     | `/stocks/{id}`                 | responsable | `{quantity, threshold?}` → stock                                                                                                                                                                                                                                                               |
 
 ## Donneur
 
-| Statut | Méthode | Route | Rôle | Corps → Réponse |
-|---|---|---|---|---|
-| ⏳ | GET | `/my/notifications` | donneur | → liste paginée `{id, type, message, blood_request, appointment, read_at, created_at}` |
-| ⏳ | PATCH | `/my/notifications/{id}/read` | donneur | → 204 |
-| ⏳ | GET | `/my/eligibility` | donneur | → `{eligible, next_possible_date, last_donation_at}` |
-| ⏳ | GET | `/slots?center_id=&blood_request_id=` | donneur | → créneaux avec `remaining` |
-| ⏳ | POST | `/appointments` | donneur | `{slot_id, blood_request_id?}` → RDV (422 si non éligible ou complet) |
-| ⏳ | PATCH | `/appointments/{id}/cancel` | donneur | → RDV |
-| ⏳ | GET | `/my/appointments` | donneur | → RDV à venir et passés |
-| ⏳ | GET | `/my/donations` | donneur | → historique des dons |
+| Statut | Méthode | Route                                 | Rôle    | Corps → Réponse                                                                        |
+| ------ | ------- | ------------------------------------- | ------- | -------------------------------------------------------------------------------------- |
+| ⏳     | GET     | `/my/notifications`                   | donneur | → liste paginée `{id, type, message, blood_request, appointment, read_at, created_at}` |
+| ⏳     | PATCH   | `/my/notifications/{id}/read`         | donneur | → 204                                                                                  |
+| ✅     | GET     | `/my/eligibility`                     | donneur | → `{eligible, next_possible_date, last_donation_at}`                                   |
+| ⏳     | GET     | `/slots?center_id=&blood_request_id=` | donneur | → créneaux avec `remaining`                                                            |
+| ⏳     | POST    | `/appointments`                       | donneur | `{slot_id, blood_request_id?}` → RDV (422 si non éligible ou complet)                  |
+| ⏳     | PATCH   | `/appointments/{id}/cancel`           | donneur | → RDV                                                                                  |
+| ⏳     | GET     | `/my/appointments`                    | donneur | → RDV à venir et passés                                                                |
+| ⏳     | GET     | `/my/donations`                       | donneur | → historique des dons                                                                  |
 
 ## Responsable : tableau de bord et IA
 
-| Statut | Méthode | Route | Rôle | Corps → Réponse |
-|---|---|---|---|---|
-| ⏳ | GET | `/dashboard` | responsable | → `{stats:{total_stock, open_requests, today_appointments, alerts}, stocks_by_group, demand_series, today_appointments}` |
-| ⏳ | GET | `/appointments?date=` | responsable | → RDV du centre |
-| ⏳ | PATCH | `/appointments/{id}` | responsable, personnel | `{status}` |
-| ⏳ | POST | `/donations` | personnel | `{appointment_id, volume_ml}` → don |
-| ⏳ | POST | `/ai/suggestions` | responsable | `{blood_group, quantity, urgency, city}` → `{id, alert_text, proposed_actions[], fallback: bool}` |
-| ⏳ | PATCH | `/ai/suggestions/{id}` | responsable | `{status: "validee" \| "rejetee", alert_text?}` |
-| ⏳ | GET | `/forecasts?blood_group=` | responsable | → `{history:[{date, quantity}], forecast:[{date, predicted}]}` |
+| Statut | Méthode | Route                     | Rôle                   | Corps → Réponse                                                                                                          |
+| ------ | ------- | ------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| ⏳     | GET     | `/dashboard`              | responsable            | → `{stats:{total_stock, open_requests, today_appointments, alerts}, stocks_by_group, demand_series, today_appointments}` |
+| ⏳     | GET     | `/appointments?date=`     | responsable            | → RDV du centre                                                                                                          |
+| ⏳     | PATCH   | `/appointments/{id}`      | responsable, personnel | `{status}`                                                                                                               |
+| ⏳     | POST    | `/donations`              | personnel              | `{appointment_id, volume_ml}` → don                                                                                      |
+| ⏳     | POST    | `/ai/suggestions`         | responsable            | `{blood_group, quantity, urgency, city}` → `{id, alert_text, proposed_actions[], fallback: bool}`                        |
+| ⏳     | PATCH   | `/ai/suggestions/{id}`    | responsable            | `{status: "validee" \| "rejetee", alert_text?}`                                                                          |
+| ⏳     | GET     | `/forecasts?blood_group=` | responsable            | → `{history:[{date, quantity}], forecast:[{date, predicted}]}`                                                           |
 
 ## Admin
 
-| Statut | Méthode | Route | Rôle | Corps → Réponse |
-|---|---|---|---|---|
-| ✅ | GET | `/users?role=` | admin | → liste paginée |
-| ✅ | PATCH | `/users/{id}` | admin | `{role, center_id?}` → `user` (`center_id` obligatoire pour `responsable` et `personnel_medical`) |
-| ✅ | DELETE | `/users/{id}` | admin | → 204 |
+| Statut | Méthode | Route          | Rôle  | Corps → Réponse                                                                                   |
+| ------ | ------- | -------------- | ----- | ------------------------------------------------------------------------------------------------- |
+| ✅     | GET     | `/users?role=` | admin | → liste paginée                                                                                   |
+| ✅     | PATCH   | `/users/{id}`  | admin | `{role, center_id?}` → `user` (`center_id` obligatoire pour `responsable` et `personnel_medical`) |
+| ✅     | DELETE  | `/users/{id}`  | admin | → 204                                                                                             |
 
 ## Formats communs
 
