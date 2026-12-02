@@ -19,14 +19,14 @@ export default function StatCard({
 
   return (
     <div
-      className={`flex flex-col gap-2 rounded-card border bg-white p-6 shadow-sm ${alert ? "border-blood-600/30" : "border-line"} ${className}`}
+      className={`flex flex-col gap-2 rounded-card border bg-white p-4 shadow-sm ${alert ? "border-blood-600/30" : "border-line"} ${className}`}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium text-ink-500">{label}</p>
         {Icon && <Icon size={20} aria-hidden="true" className={accent} />}
       </div>
 
-      <p className={`text-4xl font-extrabold ${alert ? "text-blood-600" : "text-ink-900"}`}>
+      <p className={`text-3xl font-extrabold ${alert ? "text-blood-600" : "text-ink-900"}`}>
         {display}
       </p>
 
