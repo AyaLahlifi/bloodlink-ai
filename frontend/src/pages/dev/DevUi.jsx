@@ -1,11 +1,12 @@
 
 import { useState } from "react";
 import {
+  BellOff,
   CalendarDays,
   ClipboardList,
   Droplets,
   Heart,
-  Send,
+  Inbox,
   TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -20,8 +21,8 @@ import UrgencyBadge from "../../components/ui/UrgencyBadge";
 import NeedCard from "../../components/ui/NeedCard";
 import StatCard from "../../components/ui/StatCard";
 import Skeleton from "../../components/ui/Skeleton";
+import EmptyState from "../../components/ui/EmptyState";
 
-// Faux besoins au format de GET /needs
 const SAMPLE_NEEDS = [
   {
     id: 1,
@@ -46,33 +47,50 @@ const SAMPLE_NEEDS = [
   },
 ];
 
-/**
- * Vitrine des composants (visible seulement en développement, sur /dev/ui).
- * Chaque nouveau composant de components/ui/ est ajouté ici pour le tester.
- */
 export default function DevUi() {
-  const [email, setEmail] = useState("");
-  const [group, setGroup] = useState("");
+  const [email, setEmail] = useState("donneur@example.com");
+  const [group, setGroup] = useState("O+");
   const [urgency, setUrgency] = useState("24h");
   const [isLoading, setIsLoading] = useState(true);
 
   return (
-    <main className="mx-auto max-w-4xl space-y-8 px-6 py-10">
-      <h1 className="text-3xl font-extrabold">Composants UI</h1>
+    <main className="mx-auto max-w-5xl space-y-8 p-6">
+      <div>
+        <h1 className="text-3xl font-bold text-ink-900">
+          Vitrine des composants UI
+        </h1>
+        <p className="mt-2 text-ink-500">
+          Page de test des composants réutilisables de BloodLink AI.
+        </p>
+      </div>
 
       {/* Test du composant Button */}
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">Button</h2>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button icon={Heart}>Devenir donneur</Button>
-          <Button variant="secondary">Voir les besoins urgents</Button>
-          <Button variant="ghost">Modifier</Button>
-          <Button size="sm">Réserver</Button>
-          <Button icon={Send} loading>
-            Publier
+          <Button onClick={() => toast.success("Action principale")}>
+            Primary
           </Button>
-          <Button disabled>Désactivé</Button>
+
+          <Button
+            variant="secondary"
+            onClick={() => toast.success("Action secondaire")}
+          >
+            Secondary
+          </Button>
+
+          <Button
+            variant="ghost"
+            onClick={() => toast.success("Action ghost")}
+          >
+            Ghost
+          </Button>
+
+          <Button size="sm">Small</Button>
+          <Button disabled>Disabled</Button>
+          <Button loading>Loading</Button>
+          <Button icon={Heart}>Avec icône</Button>
         </div>
       </Card>
 
@@ -80,19 +98,22 @@ export default function DevUi() {
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">Input</h2>
 
-        <Input
-          label="E-mail"
-          type="email"
-          placeholder="nom@exemple.ma"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
+        <div className="grid gap-4 md:grid-cols-2">
+          <Input
+            label="Adresse e-mail"
+            type="email"
+            placeholder="exemple@email.com"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
 
-        <Input
-          label="Quantité"
-          type="number"
-          error="La quantité doit être au moins 1."
-        />
+          <Input
+            label="Champ avec erreur"
+            type="text"
+            placeholder="Exemple"
+            error="Ce champ est obligatoire."
+          />
+        </div>
       </Card>
 
       {/* Test du composant Select */}
@@ -101,15 +122,14 @@ export default function DevUi() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <Select
-            label="Groupe"
-            placeholder="Choisir un groupe"
+            label="Groupe sanguin"
             options={["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"]}
             value={group}
             onChange={(event) => setGroup(event.target.value)}
           />
 
           <Select
-            label="Délai"
+            label="Urgence"
             options={[
               { value: "24h", label: "Sous 24 h" },
               { value: "48h", label: "Sous 48 h" },
@@ -118,41 +138,24 @@ export default function DevUi() {
             value={urgency}
             onChange={(event) => setUrgency(event.target.value)}
           />
-
-          <Select
-            label="Lieu"
-            options={["Casablanca", "Rabat"]}
-            error="Le lieu est obligatoire."
-          />
         </div>
-
-        <p className="text-sm text-ink-500">
-          Valeurs choisies : groupe = « {group || "aucun"} », délai = « {urgency} »
-        </p>
       </Card>
 
       {/* Test du composant BloodGroupPill */}
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">BloodGroupPill</h2>
 
-        <p className="text-sm text-ink-500">
-          Taille md (tableau des stocks)
-        </p>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map((group) => (
-            <BloodGroupPill key={group} group={group} />
-          ))}
+        <div className="flex flex-wrap items-center gap-4">
+          {["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map(
+            (bloodGroup) => (
+              <BloodGroupPill key={bloodGroup} group={bloodGroup} />
+            ),
+          )}
         </div>
 
-        <p className="text-sm text-ink-500">
-          Taille lg (cartes de besoin)
-        </p>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map((group) => (
-            <BloodGroupPill key={group} group={group} size="lg" />
-          ))}
+        <div className="flex items-center gap-4">
+          <BloodGroupPill group="O+" size="lg" />
+          <BloodGroupPill group="AB-" size="lg" />
         </div>
       </Card>
 
@@ -160,22 +163,14 @@ export default function DevUi() {
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">StatusChip</h2>
 
-        <p className="text-sm text-ink-500">Niveaux de stock</p>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {["suffisant", "faible", "critique"].map((status) => (
-            <StatusChip key={status} status={status} />
-          ))}
-        </div>
-
-        <p className="text-sm text-ink-500">
-          Statuts de demande (+ une valeur inconnue)
-        </p>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {["ouverte", "satisfaite", "expiree", "annulee", "en_test"].map((status) => (
-            <StatusChip key={status} status={status} />
-          ))}
+        <div className="flex flex-wrap gap-3">
+          <StatusChip status="suffisant" />
+          <StatusChip status="faible" />
+          <StatusChip status="critique" />
+          <StatusChip status="ouverte" />
+          <StatusChip status="satisfaite" />
+          <StatusChip status="expiree" />
+          <StatusChip status="annulee" />
         </div>
       </Card>
 
@@ -183,37 +178,18 @@ export default function DevUi() {
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">UrgencyBadge</h2>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {["24h", "48h", "72h"].map((urgency) => (
-            <UrgencyBadge key={urgency} urgency={urgency} />
-          ))}
-        </div>
-
-        <p className="text-sm text-ink-500">
-          Aperçu d'une carte de besoin (assemblage des composants)
-        </p>
-
-        <Card
-          as="article"
-          className="flex max-w-sm items-start justify-between"
-        >
-          <div className="space-y-3">
-            <BloodGroupPill group="O+" size="lg" />
-            <p className="text-xl font-bold">5 poches recherchées</p>
-          </div>
+        <div className="flex flex-wrap gap-3">
           <UrgencyBadge urgency="24h" />
-        </Card>
+          <UrgencyBadge urgency="48h" />
+          <UrgencyBadge urgency="72h" />
+        </div>
       </Card>
 
       {/* Test du composant NeedCard */}
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">NeedCard</h2>
 
-        <p className="text-sm text-ink-500">
-          Avec bouton (page d'accueil, espace donneur)
-        </p>
-
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2">
           {SAMPLE_NEEDS.map((need) => (
             <NeedCard
               key={need.id}
@@ -226,10 +202,6 @@ export default function DevUi() {
             />
           ))}
         </div>
-
-        <p className="text-sm text-ink-500">
-          Sans bouton (pas de onReserve)
-        </p>
 
         <NeedCard need={SAMPLE_NEEDS[0]} className="max-w-sm" />
       </Card>
@@ -277,9 +249,11 @@ export default function DevUi() {
         />
       </Card>
 
+      {/* Test du composant Skeleton */}
       <Card as="section" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-bold">Skeleton</h2>
+
           <Button
             variant="secondary"
             size="sm"
@@ -295,16 +269,19 @@ export default function DevUi() {
           {isLoading ? (
             <div role="status">
               <span className="sr-only">Chargement des besoins…</span>
+
               <Card className="flex flex-col gap-4">
                 <div className="flex items-start justify-between gap-3">
                   <Skeleton rounded="rounded-full" className="size-14" />
                   <Skeleton rounded="rounded-full" className="h-6 w-20" />
                 </div>
+
                 <div className="flex items-end justify-between gap-3">
                   <div className="space-y-2">
                     <Skeleton className="h-6 w-48" />
                     <Skeleton className="h-4 w-24" />
                   </div>
+
                   <Skeleton className="h-8 w-24" />
                 </div>
               </Card>
@@ -318,7 +295,28 @@ export default function DevUi() {
         </div>
       </Card>
 
+      {/* Test du composant EmptyState */}
+      <Card as="section" className="space-y-4">
+        <h2 className="text-xl font-bold">EmptyState</h2>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <EmptyState
+            icon={Inbox}
+            title="Aucune demande pour le moment"
+            description="Publiez une demande quand un stock passe sous son seuil."
+            actionLabel="Publier une demande"
+            onAction={() => toast.success("Ouverture du formulaire")}
+          />
+
+          <EmptyState
+            icon={BellOff}
+            title="Aucune alerte"
+            description="Vous serez prévenu ici dès qu'un centre aura besoin de votre groupe sanguin."
+          />
+        </div>
+      </Card>
     </main>
   );
 }
+
 
