@@ -25,6 +25,7 @@ import Modal from "../../components/ui/Modal";
 
 import FadeIn from "../../components/motion/FadeIn";
 import Stagger, { StaggerItem } from "../../components/motion/Stagger";
+import CountUp from "../../components/motion/CountUp";
 
 const SAMPLE_NEEDS = [
   {
@@ -58,6 +59,7 @@ export default function DevUi() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [quantity, setQuantity] = useState("6");
   const [replay, setReplay] = useState(0);
+  const [stock, setStock] = useState(182);
 
   return (
     <main className="min-h-screen bg-page p-6">
@@ -348,10 +350,7 @@ export default function DevUi() {
             </Button>
           </div>
 
-          <div
-            key={replay}
-            className="grid gap-4 md:grid-cols-3"
-          >
+          <div key={replay} className="grid gap-4 md:grid-cols-3">
             <FadeIn>
               <StatCard
                 label="Délai 0 s"
@@ -427,10 +426,57 @@ export default function DevUi() {
             ))}
           </Stagger>
         </Card>
+
+        {/* CountUp */}
+        <Card as="section" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-bold">CountUp</h2>
+
+            <div className="flex flex-wrap gap-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setReplay(replay + 1)}
+              >
+                Rejouer l'animation
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setStock(stock + 25)}
+              >
+                Ajouter 25 poches
+              </Button>
+            </div>
+          </div>
+
+          <div
+            key={`count-${replay}`}
+            className="flex flex-wrap gap-8"
+          >
+            <p className="text-3xl font-extrabold text-ink-900">
+              <CountUp value={stock} />
+            </p>
+
+            <p className="text-3xl font-extrabold text-ink-900">
+              <CountUp value={4} />
+            </p>
+
+            <p className="text-3xl font-extrabold text-blood-600">
+              <CountUp value={2} />
+            </p>
+
+            <p className="text-3xl font-extrabold text-ink-900">
+              <CountUp value={1820} />
+            </p>
+          </div>
+        </Card>
       </div>
     </main>
   );
 }
+
 
 
      
