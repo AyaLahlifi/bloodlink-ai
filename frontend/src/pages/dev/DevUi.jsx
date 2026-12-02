@@ -19,6 +19,7 @@ import StatusChip from "../../components/ui/StatusChip";
 import UrgencyBadge from "../../components/ui/UrgencyBadge";
 import NeedCard from "../../components/ui/NeedCard";
 import StatCard from "../../components/ui/StatCard";
+import Skeleton from "../../components/ui/Skeleton";
 
 // Faux besoins au format de GET /needs
 const SAMPLE_NEEDS = [
@@ -53,6 +54,7 @@ export default function DevUi() {
   const [email, setEmail] = useState("");
   const [group, setGroup] = useState("");
   const [urgency, setUrgency] = useState("24h");
+  const [isLoading, setIsLoading] = useState(true);
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-6 py-10">
@@ -274,6 +276,48 @@ export default function DevUi() {
           className="max-w-xs"
         />
       </Card>
+
+      <Card as="section" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-bold">Skeleton</h2>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsLoading(!isLoading)}
+          >
+            {isLoading
+              ? "Simuler l'arrivée des données"
+              : "Revenir au chargement"}
+          </Button>
+        </div>
+
+        <div className="max-w-sm">
+          {isLoading ? (
+            <div role="status">
+              <span className="sr-only">Chargement des besoins…</span>
+              <Card className="flex flex-col gap-4">
+                <div className="flex items-start justify-between gap-3">
+                  <Skeleton rounded="rounded-full" className="size-14" />
+                  <Skeleton rounded="rounded-full" className="h-6 w-20" />
+                </div>
+                <div className="flex items-end justify-between gap-3">
+                  <div className="space-y-2">
+                    <Skeleton className="h-6 w-48" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                  <Skeleton className="h-8 w-24" />
+                </div>
+              </Card>
+            </div>
+          ) : (
+            <NeedCard
+              need={SAMPLE_NEEDS[0]}
+              onReserve={() => toast.success("Réserver")}
+            />
+          )}
+        </div>
+      </Card>
+
     </main>
   );
 }
