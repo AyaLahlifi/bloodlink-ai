@@ -31,7 +31,7 @@ export default function Select({
           id={selectId}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
-          className={`w-full appearance-none rounded-lg border bg-white py-2.5 pl-3 pr-10 text-ink-900 focus-visible:outline-2 focus-visible:outline-blood-600 ${error ? "border-blood-600" : "border-line"}`}
+          className={`w-full appearance-none rounded-lg border bg-white py-2.5 pl-3 pr-10 text-sm text-ink-900 focus-visible:outline-2 focus-visible:outline-blood-600 ${error ? "border-blood-600" : "border-line"}`}
           {...props}
         >
           {placeholder && (

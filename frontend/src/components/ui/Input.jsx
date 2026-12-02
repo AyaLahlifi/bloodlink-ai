@@ -18,7 +18,7 @@ export default function Input({ label, error, id, className = "", ...props }) {
         id={inputId}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
-        className={`w-full rounded-lg border bg-white px-3 py-2.5 text-ink-900 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-blood-600 ${error ? "border-blood-600" : "border-line"}`}
+        className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-ink-900 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-blood-600 ${error ? "border-blood-600" : "border-line"}`}
         {...props}
       />
       {error && (
