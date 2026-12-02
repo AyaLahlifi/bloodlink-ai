@@ -1,10 +1,6 @@
 
-/**
- * Carte chiffre du tableau de bord (maquette 3) : libellé + icône, grand chiffre, légende.
- * label : "Stock total"   value : 182   caption : "poches disponibles"
- * icon : une icône lucide-react (ex. Droplets)
- * alert : true → version rouge (carte « Alertes »)
- */
+import CountUp from "../motion/CountUp";
+
 export default function StatCard({
   label,
   value,
@@ -13,8 +9,6 @@ export default function StatCard({
   alert = false,
   className = "",
 }) {
-  // 1820 → "1 820" : séparateur de milliers à la française
-  const display = typeof value === "number" ? value.toLocaleString("fr-FR") : value;
   const accent = alert ? "text-blood-600" : "text-ink-500";
 
   return (
@@ -27,10 +21,11 @@ export default function StatCard({
       </div>
 
       <p className={`text-3xl font-extrabold ${alert ? "text-blood-600" : "text-ink-900"}`}>
-        {display}
+        {typeof value === "number" ? <CountUp value={value} /> : value}
       </p>
 
       {caption && <p className={`text-sm ${accent}`}>{caption}</p>}
     </div>
   );
 }
+

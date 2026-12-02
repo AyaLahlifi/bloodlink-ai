@@ -1,7 +1,7 @@
 // Les deux formes de la maquette
 const SIZES = {
   md: "min-w-11 rounded-full px-3 py-1 text-sm", // ovale : tableau des stocks
-  lg: "size-14 rounded-full text-xl", // rond : cartes de besoin
+  lg: "size-12 rounded-full text-base", // rond : cartes de besoin
 };
 
 /**
