@@ -32,7 +32,7 @@ export default function NeedCard({ need, onReserve, className = "" }) {
           <h3 className="text-xl font-bold text-ink-900">
             {need.quantity} {pockets}
           </h3>
-          <p className="mt-1 flex items-center gap-1 text-sm text-ink-500">
+          <p className="mt-1 flex items-center gap-1 text-xs text-ink-500">
             <MapPin size={16} aria-hidden="true" />
             {need.city}
           </p>

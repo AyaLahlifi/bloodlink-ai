@@ -2,8 +2,8 @@ import { motion, useReducedMotion } from "motion/react";
 
 // Apparence de chaque variante (couleurs du design system uniquement)
 const VARIANTS = {
-  primary: "bg-blood-600 text-white hover:bg-blood-800",
-  secondary: "border border-line bg-white text-ink-900 hover:bg-page",
+  primary: "bg-blood-600 text-white hover:bg-blood-800 enabled:hover:shadow-md",
+  secondary: "border border-line bg-white text-ink-900 hover:bg-page enabled:hover:shadow-md",
   ghost: "text-blood-600 hover:bg-blood-50",
 };
 
@@ -40,7 +40,7 @@ export default function Button({
       transition={{ duration: 0.15 }}
       disabled={inactive}
       aria-busy={loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blood-600 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-[color,background-color,box-shadow] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blood-600 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
       {...props}
     >
       {Icon && <Icon size={18} aria-hidden="true" />}
