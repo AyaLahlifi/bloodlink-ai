@@ -2,7 +2,6 @@
 import { useState } from "react";
 import {
   BellOff,
-  CalendarDays,
   ClipboardList,
   Droplets,
   Heart,
@@ -22,6 +21,7 @@ import NeedCard from "../../components/ui/NeedCard";
 import StatCard from "../../components/ui/StatCard";
 import Skeleton from "../../components/ui/Skeleton";
 import EmptyState from "../../components/ui/EmptyState";
+import Modal from "../../components/ui/Modal";
 
 const SAMPLE_NEEDS = [
   {
@@ -53,48 +53,54 @@ export default function DevUi() {
   const [urgency, setUrgency] = useState("24h");
   const [isLoading, setIsLoading] = useState(true);
 
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [quantity, setQuantity] = useState("6");
+
   return (
-    <main className="mx-auto max-w-5xl space-y-8 p-6">
+    <main className="min-h-screen space-y-8 bg-page p-6">
       <div>
         <h1 className="text-3xl font-bold text-ink-900">
-          Vitrine des composants UI
+          Bibliothèque des composants UI
         </h1>
         <p className="mt-2 text-ink-500">
           Page de test des composants réutilisables de BloodLink AI.
         </p>
       </div>
 
-      {/* Test du composant Button */}
+      {/* Button */}
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">Button</h2>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => toast.success("Action principale")}>
+          <Button onClick={() => toast.success("Bouton principal cliqué")}>
             Primary
           </Button>
 
           <Button
             variant="secondary"
-            onClick={() => toast.success("Action secondaire")}
+            onClick={() => toast.success("Bouton secondaire cliqué")}
           >
             Secondary
           </Button>
 
           <Button
             variant="ghost"
-            onClick={() => toast.success("Action ghost")}
+            onClick={() => toast.success("Bouton ghost cliqué")}
           >
             Ghost
           </Button>
 
           <Button size="sm">Small</Button>
-          <Button disabled>Disabled</Button>
-          <Button loading>Loading</Button>
+
           <Button icon={Heart}>Avec icône</Button>
+
+          <Button loading>Chargement</Button>
+
+          <Button disabled>Disabled</Button>
         </div>
       </Card>
 
-      {/* Test du composant Input */}
+      {/* Input */}
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">Input</h2>
 
@@ -108,21 +114,22 @@ export default function DevUi() {
           />
 
           <Input
-            label="Champ avec erreur"
-            type="text"
-            placeholder="Exemple"
-            error="Ce champ est obligatoire."
+            label="Adresse e-mail avec erreur"
+            type="email"
+            defaultValue="email-invalide"
+            error="Veuillez saisir une adresse e-mail valide."
           />
         </div>
       </Card>
 
-      {/* Test du composant Select */}
+      {/* Select */}
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">Select</h2>
 
         <div className="grid gap-4 md:grid-cols-2">
           <Select
             label="Groupe sanguin"
+            placeholder="Choisir un groupe"
             options={["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"]}
             value={group}
             onChange={(event) => setGroup(event.target.value)}
@@ -141,7 +148,7 @@ export default function DevUi() {
         </div>
       </Card>
 
-      {/* Test du composant BloodGroupPill */}
+      {/* BloodGroupPill */}
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">BloodGroupPill</h2>
 
@@ -149,17 +156,17 @@ export default function DevUi() {
           {["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map(
             (bloodGroup) => (
               <BloodGroupPill key={bloodGroup} group={bloodGroup} />
-            ),
+            )
           )}
         </div>
 
         <div className="flex items-center gap-4">
-          <BloodGroupPill group="O+" size="lg" />
-          <BloodGroupPill group="AB-" size="lg" />
+          <BloodGroupPill group="O-" size="md" />
+          <BloodGroupPill group="O-" size="lg" />
         </div>
       </Card>
 
-      {/* Test du composant StatusChip */}
+      {/* StatusChip */}
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">StatusChip</h2>
 
@@ -174,7 +181,7 @@ export default function DevUi() {
         </div>
       </Card>
 
-      {/* Test du composant UrgencyBadge */}
+      {/* UrgencyBadge */}
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">UrgencyBadge</h2>
 
@@ -185,117 +192,91 @@ export default function DevUi() {
         </div>
       </Card>
 
-      {/* Test du composant NeedCard */}
+      {/* NeedCard */}
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">NeedCard</h2>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-3">
           {SAMPLE_NEEDS.map((need) => (
             <NeedCard
               key={need.id}
               need={need}
-              onReserve={(clicked) =>
+              onReserve={(selectedNeed) =>
                 toast.success(
-                  `Réserver : besoin n° ${clicked.id} (${clicked.blood_group})`,
+                  `Réservation du besoin ${selectedNeed.blood_group} à ${selectedNeed.city}`
                 )
               }
             />
           ))}
         </div>
 
-        <NeedCard need={SAMPLE_NEEDS[0]} className="max-w-sm" />
+        <h3 className="font-semibold text-ink-900">
+          Sans bouton de réservation
+        </h3>
+
+        <div className="max-w-sm">
+          <NeedCard need={SAMPLE_NEEDS[0]} />
+        </div>
       </Card>
 
-      {/* Test du composant StatCard */}
+      {/* StatCard */}
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">StatCard</h2>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-3">
           <StatCard
             label="Stock total"
             value={182}
-            caption="poches disponibles"
+            caption="Poches disponibles"
             icon={Droplets}
           />
 
           <StatCard
             label="Demandes"
-            value={4}
-            caption="demandes en cours"
+            value={24}
+            caption="Demandes en cours"
             icon={ClipboardList}
           />
 
           <StatCard
-            label="RDV du jour"
-            value={12}
-            caption="donneurs attendus"
-            icon={CalendarDays}
-          />
-
-          <StatCard
             label="Alertes"
-            value={2}
-            caption="stocks à surveiller"
+            value={8}
+            caption="Stocks critiques"
             icon={TriangleAlert}
             alert
           />
         </div>
-
-        <StatCard
-          label="Test milliers"
-          value={1820}
-          caption="doit afficher 1 820"
-          className="max-w-xs"
-        />
       </Card>
 
-      {/* Test du composant Skeleton */}
+      {/* Skeleton */}
       <Card as="section" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold">Skeleton</h2>
+        <h2 className="text-xl font-bold">Skeleton</h2>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setIsLoading(!isLoading)}
-          >
-            {isLoading
-              ? "Simuler l'arrivée des données"
-              : "Revenir au chargement"}
-          </Button>
-        </div>
+        <Button
+          variant="secondary"
+          onClick={() => setIsLoading((previous) => !previous)}
+        >
+          {isLoading ? "Afficher le contenu" : "Afficher le chargement"}
+        </Button>
 
-        <div className="max-w-sm">
-          {isLoading ? (
-            <div role="status">
-              <span className="sr-only">Chargement des besoins…</span>
-
-              <Card className="flex flex-col gap-4">
-                <div className="flex items-start justify-between gap-3">
-                  <Skeleton rounded="rounded-full" className="size-14" />
-                  <Skeleton rounded="rounded-full" className="h-6 w-20" />
-                </div>
-
-                <div className="flex items-end justify-between gap-3">
-                  <div className="space-y-2">
-                    <Skeleton className="h-6 w-48" />
-                    <Skeleton className="h-4 w-24" />
-                  </div>
-
-                  <Skeleton className="h-8 w-24" />
-                </div>
-              </Card>
+        {isLoading ? (
+          <div className="space-y-4">
+            <div className="flex items-center gap-4">
+              <Skeleton rounded="rounded-full" className="size-14" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-1/3" />
+                <Skeleton className="h-4 w-1/2" />
+              </div>
             </div>
-          ) : (
-            <NeedCard
-              need={SAMPLE_NEEDS[0]}
-              onReserve={() => toast.success("Réserver")}
-            />
-          )}
-        </div>
+
+            <Skeleton className="h-20 w-full" />
+          </div>
+        ) : (
+          <NeedCard need={SAMPLE_NEEDS[0]} />
+        )}
       </Card>
 
-      {/* Test du composant EmptyState */}
+      {/* EmptyState */}
       <Card as="section" className="space-y-4">
         <h2 className="text-xl font-bold">EmptyState</h2>
 
@@ -315,8 +296,56 @@ export default function DevUi() {
           />
         </div>
       </Card>
+
+      {/* Modal */}
+      <Card as="section" className="space-y-4">
+        <h2 className="text-xl font-bold">Modal</h2>
+
+        <Button
+          variant="secondary"
+          onClick={() => setIsModalOpen(true)}
+        >
+          Modifier le stock O−
+        </Button>
+
+        <Modal
+          open={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          title="Modifier le stock O−"
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => setIsModalOpen(false)}
+              >
+                Annuler
+              </Button>
+
+              <Button
+                onClick={() => {
+                  toast.success(
+                    `Stock O− enregistré : ${quantity} poches`
+                  );
+                  setIsModalOpen(false);
+                }}
+              >
+                Enregistrer
+              </Button>
+            </>
+          }
+        >
+          <Input
+            label="Quantité (poches)"
+            type="number"
+            min="0"
+            value={quantity}
+            onChange={(event) => setQuantity(event.target.value)}
+          />
+        </Modal>
+      </Card>
     </main>
   );
 }
 
+     
 
