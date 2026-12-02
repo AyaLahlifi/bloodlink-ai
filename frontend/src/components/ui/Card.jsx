@@ -6,7 +6,7 @@
 export default function Card({ as: Tag = "div", className = "", children, ...props }) {
   return (
     <Tag
-      className={`rounded-card border border-line bg-white p-6 shadow-sm ${className}`}
+      className={`rounded-card border border-line bg-white p-5 shadow-sm${className}`}
       {...props}
     >
       {children}
