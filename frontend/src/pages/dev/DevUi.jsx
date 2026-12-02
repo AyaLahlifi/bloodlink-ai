@@ -22,6 +22,7 @@ import StatCard from "../../components/ui/StatCard";
 import Skeleton from "../../components/ui/Skeleton";
 import EmptyState from "../../components/ui/EmptyState";
 import Modal from "../../components/ui/Modal";
+import FadeIn from "../../components/motion/FadeIn";
 
 const SAMPLE_NEEDS = [
   {
@@ -52,9 +53,9 @@ export default function DevUi() {
   const [group, setGroup] = useState("O+");
   const [urgency, setUrgency] = useState("24h");
   const [isLoading, setIsLoading] = useState(true);
-
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [quantity, setQuantity] = useState("6");
+  const [replay, setReplay] = useState(0);
 
   return (
     <main className="min-h-screen space-y-8 bg-page p-6">
@@ -343,9 +344,51 @@ export default function DevUi() {
           />
         </Modal>
       </Card>
+
+      {/* FadeIn */}
+      <Card as="section" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-bold">FadeIn</h2>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setReplay(replay + 1)}
+          >
+            Rejouer l'animation
+          </Button>
+        </div>
+
+        <div key={replay} className="grid gap-4 md:grid-cols-3">
+          <FadeIn>
+            <StatCard
+              label="Délai 0 s"
+              value={1}
+              caption="apparaît en premier"
+            />
+          </FadeIn>
+
+          <FadeIn delay={0.1}>
+            <StatCard
+              label="Délai 0,1 s"
+              value={2}
+              caption="puis celle-ci"
+            />
+          </FadeIn>
+
+          <FadeIn delay={0.2}>
+            <StatCard
+              label="Délai 0,2 s"
+              value={3}
+              caption="et enfin celle-là"
+            />
+          </FadeIn>
+        </div>
+      </Card>
     </main>
   );
 }
+
 
      
 
