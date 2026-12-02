@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router-dom";
 import { ROLES } from "../lib/roles";
+import DevUi from "../pages/dev/DevUi"; /*On récupère la page DevUi pour l'utiliser au sein du Router*/
 import Placeholder from "../pages/Placeholder";
 import Home from "../pages/public/Home";
 import Login from "../pages/public/Login";
@@ -52,7 +53,8 @@ export default function AppRouter() {
           element={<Placeholder title="Gestion des comptes" />}
         />
       </Route>
-
+      {/* Vitrine des composants : seulement pendant le développement */}
+      {import.meta.env.DEV && <Route path="/dev/ui" element={<DevUi />} />}
       <Route path="*" element={<Placeholder title="Page introuvable" />} />
     </Routes>
   );
