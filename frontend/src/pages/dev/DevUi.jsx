@@ -66,7 +66,7 @@ export default function DevUi() {
       <div className="mx-auto max-w-6xl space-y-8">
         <header>
           <h1 className="text-3xl font-bold text-ink-900">
-            BloodLink - UI Components
+            Vitrine des composants BloodLink
           </h1>
           <p className="mt-2 text-ink-500">
             Page de test des composants réutilisables.
@@ -75,30 +75,30 @@ export default function DevUi() {
 
         {/* Button */}
         <Card as="section" className="space-y-4">
-          <h2 className="text-xl font-bold">Button</h2>
+          <h2 className="text-xl font-bold">Bouton (Button)</h2>
 
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={() => toast.success("Bouton principal")}>
-              Primary
+              Principal
             </Button>
 
             <Button
               variant="secondary"
               onClick={() => toast.info("Bouton secondaire")}
             >
-              Secondary
+              Secondaire
             </Button>
 
             <Button
               variant="ghost"
-              onClick={() => toast.info("Bouton ghost")}
+              onClick={() => toast.info("Bouton transparent")}
             >
-              Ghost
+              Transparent
             </Button>
 
-            <Button size="sm">Small</Button>
+            <Button size="sm">Petit</Button>
 
-            <Button disabled>Disabled</Button>
+            <Button disabled>Désactivé</Button>
 
             <Button loading>Chargement</Button>
 
@@ -108,7 +108,7 @@ export default function DevUi() {
 
         {/* Input */}
         <Card as="section" className="space-y-4">
-          <h2 className="text-xl font-bold">Input</h2>
+          <h2 className="text-xl font-bold">Champ de saisie (Input)</h2>
 
           <div className="grid gap-4 md:grid-cols-2">
             <Input
@@ -133,7 +133,9 @@ export default function DevUi() {
 
         {/* Select */}
         <Card as="section" className="space-y-4">
-          <h2 className="text-xl font-bold">Select</h2>
+          <h2 className="text-xl font-bold">
+            Liste déroulante (Select)
+          </h2>
 
           <div className="grid gap-4 md:grid-cols-2">
             <Select
@@ -159,7 +161,9 @@ export default function DevUi() {
 
         {/* BloodGroupPill */}
         <Card as="section" className="space-y-4">
-          <h2 className="text-xl font-bold">BloodGroupPill</h2>
+          <h2 className="text-xl font-bold">
+            Pastille de groupe sanguin (BloodGroupPill)
+          </h2>
 
           <div className="flex flex-wrap items-center gap-4">
             {["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map(
@@ -177,7 +181,9 @@ export default function DevUi() {
 
         {/* StatusChip */}
         <Card as="section" className="space-y-4">
-          <h2 className="text-xl font-bold">StatusChip</h2>
+          <h2 className="text-xl font-bold">
+            Étiquette de statut (StatusChip)
+          </h2>
 
           <div className="flex flex-wrap gap-3">
             <StatusChip status="suffisant" />
@@ -192,7 +198,9 @@ export default function DevUi() {
 
         {/* UrgencyBadge */}
         <Card as="section" className="space-y-4">
-          <h2 className="text-xl font-bold">UrgencyBadge</h2>
+          <h2 className="text-xl font-bold">
+            Badge de délai (UrgencyBadge)
+          </h2>
 
           <div className="flex flex-wrap gap-3">
             <UrgencyBadge urgency="24h" />
@@ -203,7 +211,9 @@ export default function DevUi() {
 
         {/* NeedCard */}
         <Card as="section" className="space-y-4">
-          <h2 className="text-xl font-bold">NeedCard</h2>
+          <h2 className="text-xl font-bold">
+            Carte de besoin (NeedCard)
+          </h2>
 
           <div className="grid gap-4 md:grid-cols-3">
             {SAMPLE_NEEDS.map((need) => (
@@ -218,7 +228,9 @@ export default function DevUi() {
 
         {/* StatCard */}
         <Card as="section" className="space-y-4">
-          <h2 className="text-xl font-bold">StatCard</h2>
+          <h2 className="text-xl font-bold">
+            Carte de statistiques (StatCard)
+          </h2>
 
           <div className="grid gap-4 md:grid-cols-3">
             <StatCard
@@ -247,7 +259,9 @@ export default function DevUi() {
 
         {/* Skeleton */}
         <Card as="section" className="space-y-4">
-          <h2 className="text-xl font-bold">Skeleton</h2>
+          <h2 className="text-xl font-bold">
+            Silhouette de chargement (Skeleton)
+          </h2>
 
           <div className="space-y-4">
             {isLoading ? (
@@ -271,14 +285,16 @@ export default function DevUi() {
               size="sm"
               onClick={() => setIsLoading(!isLoading)}
             >
-              {isLoading ? "Afficher le contenu" : "Afficher Skeleton"}
+              {isLoading ? "Afficher le contenu" : "Afficher le chargement"}
             </Button>
           </div>
         </Card>
 
         {/* EmptyState */}
         <Card as="section" className="space-y-4">
-          <h2 className="text-xl font-bold">EmptyState</h2>
+          <h2 className="text-xl font-bold">
+            État vide (EmptyState)
+          </h2>
 
           <EmptyState
             icon={Inbox}
@@ -297,7 +313,9 @@ export default function DevUi() {
 
         {/* Modal */}
         <Card as="section" className="space-y-4">
-          <h2 className="text-xl font-bold">Modal</h2>
+          <h2 className="text-xl font-bold">
+            Fenêtre modale (Modal)
+          </h2>
 
           <Button onClick={() => setIsModalOpen(true)}>
             Ouvrir la fenêtre
@@ -339,7 +357,9 @@ export default function DevUi() {
         {/* FadeIn */}
         <Card as="section" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold">FadeIn</h2>
+            <h2 className="text-xl font-bold">
+              Apparition en fondu (FadeIn)
+            </h2>
 
             <Button
               variant="secondary"
@@ -363,7 +383,7 @@ export default function DevUi() {
               <StatCard
                 label="Délai 0,1 s"
                 value={2}
-                caption="Puis celle-ci"
+                caption="Apparaît ensuite"
               />
             </FadeIn>
 
@@ -371,7 +391,7 @@ export default function DevUi() {
               <StatCard
                 label="Délai 0,2 s"
                 value={3}
-                caption="Et enfin celle-là"
+                caption="Apparaît en dernier"
               />
             </FadeIn>
           </div>
@@ -380,7 +400,9 @@ export default function DevUi() {
         {/* Stagger */}
         <Card as="section" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold">Stagger</h2>
+            <h2 className="text-xl font-bold">
+              Apparition en cascade (Stagger)
+            </h2>
 
             <Button
               variant="secondary"
@@ -392,7 +414,7 @@ export default function DevUi() {
           </div>
 
           <p className="text-sm text-ink-500">
-            8 éléments : la cascade se voit bien
+            8 éléments : l'animation en cascade est bien visible.
           </p>
 
           <Stagger
@@ -409,7 +431,7 @@ export default function DevUi() {
           </Stagger>
 
           <p className="text-sm text-ink-500">
-            Cas réel : la liste des besoins (page d'accueil)
+            Exemple réel : la liste des besoins sur la page d'accueil.
           </p>
 
           <Stagger
@@ -430,7 +452,9 @@ export default function DevUi() {
         {/* CountUp */}
         <Card as="section" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold">CountUp</h2>
+            <h2 className="text-xl font-bold">
+              Compteur animé (CountUp)
+            </h2>
 
             <div className="flex flex-wrap gap-3">
               <Button
@@ -476,6 +500,7 @@ export default function DevUi() {
     </main>
   );
 }
+
 
 
 
