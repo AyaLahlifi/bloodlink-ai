@@ -1,4 +1,3 @@
-
 import { Route, Routes } from "react-router-dom";
 import AdminLayout from "../layouts/AdminLayout";
 import DonorLayout from "../layouts/DonorLayout";
@@ -7,6 +6,7 @@ import PublicLayout from "../layouts/PublicLayout";
 import { STAFF_NAV } from "../lib/navigation";
 import { ROLES } from "../lib/roles";
 import DevUi from "../pages/dev/DevUi";
+import Stocks from "../pages/manager/Stocks";
 import Placeholder from "../pages/Placeholder";
 import Home from "../pages/public/Home";
 import Login from "../pages/public/Login";
@@ -42,7 +42,7 @@ export default function AppRouter() {
       <Route element={<ProtectedRoute roles={[ROLES.manager]} />}>
         <Route element={<ManagerLayout />}>
           <Route path="/responsable" element={<Placeholder title="Tableau de bord" />} />
-          <Route path="/responsable/stocks" element={<Placeholder title="Gestion des stocks" />} />
+          <Route path="/responsable/stocks" element={<Stocks />} />
           <Route path="/responsable/demandes" element={<Placeholder title="Demandes urgentes" />} />
           <Route path="/responsable/rendez-vous" element={<Placeholder title="Rendez-vous" />} />
           <Route path="/responsable/previsions" element={<Placeholder title="Prévisions IA" />} />
