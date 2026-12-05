@@ -1,50 +1,74 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { getNeeds } from "../../api/needs";
-import logo from "../../assets/logo.png";
-import { useAuth } from "../../context/auth";
-import { homeFor } from "../../lib/roles";
+import { useEffect } from "react";
+import { useReducedMotion } from "motion/react";
+import { Heart, HeartHandshake } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import HeroIllustration from "../../components/home/HeroIllustration";
+import HowItWorks from "../../components/home/HowItWorks";
+import UrgentNeeds from "../../components/home/UrgentNeeds";
+import Button from "../../components/ui/Button";
 
 /**
- * Accueil provisoire. Il vérifie que le front parle bien à l'API publique (/needs).
- * Fati le remplacera par la page de la maquette 1-accueil.
+ * Page d'accueil (maquettes 1 et 2).
+ * 1. Hero : mention, titre, sous-titre, boutons, illustration.
+ * 2. Besoins urgents (API, rôles) : UrgentNeeds.
+ * 3. « Un geste simple » : HowItWorks.
+ * La navbar et le pied de page sont fournis par le PublicLayout.
  */
 export default function Home() {
-  const { user } = useAuth();
-  const [needs, setNeeds] = useState(null);
-  const [failed, setFailed] = useState(false);
+  const navigate = useNavigate();
+  const { hash, key } = useLocation();
+  const reduceMotion = useReducedMotion();
 
+  // Lien « Besoins » de la navbar (/#besoins) et bouton « Voir les besoins urgents » :
+  // on fait défiler jusqu'à la section des besoins (React Router ne le fait pas tout seul).
   useEffect(() => {
-    getNeeds()
-      .then(setNeeds)
-      .catch(() => setFailed(true));
-  }, []);
+    if (hash !== "#besoins") return;
+    document
+      .getElementById("besoins")
+      ?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+  }, [hash, key, reduceMotion]);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 px-6 text-center">
-      <img src={logo} alt="BloodLink AI" className="w-32" />
-      <h1 className="text-4xl font-extrabold text-ink-900">
-        Un don, une vie.{" "}
-        <span className="text-blood-600">Coordonnons-nous.</span>
-      </h1>
+    <main>
+      {/* 1. Hero */}
+      <section className="px-5 pt-7 pb-13 lg:px-18 lg:pt-10">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-xl">
+            <p className="flex items-center gap-2 text-[11px] font-bold text-blood-600 uppercase">
+              <HeartHandshake size={16} aria-hidden="true" className="hidden lg:block" />
+              Solidarité locale, impact vital
+            </p>
 
-      {needs !== null && (
-        <p className="rounded-card bg-ok-50 px-4 py-2 text-sm font-semibold text-ok-700">
-          API connectée : {needs.length} demande(s) de sang ouverte(s)
-        </p>
-      )}
-      {failed && (
-        <p className="rounded-card bg-blood-50 px-4 py-2 text-sm font-semibold text-blood-800">
-          API injoignable : lancez « php artisan serve » dans backend/
-        </p>
-      )}
+            <h1 className="mt-5 text-[32px] leading-[1.125] font-bold text-ink-900 lg:text-5xl">
+              Un don, une vie.
+              <br />
+              Coordonnons-nous.
+            </h1>
 
-      <Link
-        to={user ? homeFor(user) : "/login"}
-        className="rounded-lg bg-blood-600 px-5 py-2.5 font-semibold text-white hover:bg-blood-800"
-      >
-        {user ? "Mon espace" : "Se connecter"}
-      </Link>
+            <p className="mt-6 text-base text-ink-500">
+              Consultez les besoins en sang de votre ville et réservez un créneau en quelques
+              clics.
+            </p>
+
+            <div className="mt-4 flex flex-col gap-3 lg:flex-row">
+              <Button icon={Heart} onClick={() => navigate("/register")}>
+                Devenir donneur
+              </Button>
+              <Button variant="secondary" onClick={() => navigate({ hash: "#besoins" })}>
+                Voir les besoins urgents
+              </Button>
+            </div>
+          </div>
+
+          <HeroIllustration className="mx-auto lg:mx-0 lg:mr-11" />
+        </div>
+      </section>
+
+      {/* 2. Besoins urgents */}
+      <UrgentNeeds />
+
+      {/* 3. Un geste simple */}
+      <HowItWorks />
     </main>
   );
 }
