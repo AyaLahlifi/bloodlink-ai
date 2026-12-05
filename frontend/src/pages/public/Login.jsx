@@ -1,13 +1,19 @@
+
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { errorMessage, validationErrors } from "../../api/client";
 import logo from "../../assets/logo.png";
+import Button from "../../components/ui/Button";
+import Card from "../../components/ui/Card";
+import Input from "../../components/ui/Input";
 import { useAuth } from "../../context/auth";
 import { homeFor } from "../../lib/roles";
 
 /**
- * Connexion. Fonctionnelle mais volontairement sobre : le style final est celui de la maquette (Fati).
+ * Connexion (pas de maquette : décision D20, carte centrée dans le PublicLayout).
+ * Le fonctionnement est celui du socle : appel à l'API, erreurs de Laravel sous les champs,
+ * retour à la page demandée avant la connexion, sinon à l'espace du rôle.
  */
 export default function Login() {
   const { login } = useAuth();
@@ -18,8 +24,7 @@ export default function Login() {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
-  const update = (field) => (event) =>
-    setForm({ ...form, [field]: event.target.value });
+  const update = (field) => (event) => setForm({ ...form, [field]: event.target.value });
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -44,73 +49,42 @@ export default function Login() {
   const canSubmit = form.email !== "" && form.password !== "" && !submitting;
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-6">
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        className="w-full max-w-sm space-y-5 rounded-card border border-line bg-white p-8 shadow-sm"
-      >
+    <main className="flex justify-center px-5 py-12 lg:py-16">
+      <Card as="form" onSubmit={handleSubmit} noValidate className="w-full max-w-sm space-y-5">
         <div className="text-center">
           <img src={logo} alt="" className="mx-auto w-16" />
-          <h1 className="mt-3 text-2xl font-extrabold">Connexion</h1>
+          <h1 className="mt-3 text-2xl font-bold text-ink-900">Connexion</h1>
         </div>
 
-        <Field label="E-mail" error={errors.email}>
-          <input
-            id="email"
-            type="email"
-            autoComplete="email"
-            value={form.email}
-            onChange={update("email")}
-            aria-invalid={Boolean(errors.email)}
-            className="w-full rounded-lg border border-line px-3 py-2 focus-visible:outline-2 focus-visible:outline-blood-600"
-          />
-        </Field>
+        <Input
+          label="E-mail"
+          type="email"
+          autoComplete="email"
+          value={form.email}
+          onChange={update("email")}
+          error={errors.email}
+        />
 
-        <Field label="Mot de passe" error={errors.password}>
-          <input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            value={form.password}
-            onChange={update("password")}
-            aria-invalid={Boolean(errors.password)}
-            className="w-full rounded-lg border border-line px-3 py-2 focus-visible:outline-2 focus-visible:outline-blood-600"
-          />
-        </Field>
+        <Input
+          label="Mot de passe"
+          type="password"
+          autoComplete="current-password"
+          value={form.password}
+          onChange={update("password")}
+          error={errors.password}
+        />
 
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="w-full rounded-lg bg-blood-600 py-2.5 font-semibold text-white hover:bg-blood-800 disabled:opacity-50"
-        >
+        <Button type="submit" disabled={!canSubmit} className="w-full">
           {submitting ? "Connexion…" : "Se connecter"}
-        </button>
+        </Button>
 
         <p className="text-center text-sm text-ink-500">
           Pas encore de compte ?{" "}
-          <Link
-            to="/register"
-            className="font-semibold text-blood-600 hover:underline"
-          >
+          <Link to="/register" className="font-semibold text-blood-600 hover:underline">
             Devenir donneur
           </Link>
         </p>
-      </form>
+      </Card>
     </main>
-  );
-}
-
-/** Libellé + champ + message d'erreur de Laravel sous le champ. */
-function Field({ label, error, children }) {
-  const id = children.props.id;
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-semibold">
-        {label}
-      </label>
-      {children}
-      {error && <p className="mt-1 text-sm text-blood-600">{error}</p>}
-    </div>
   );
 }

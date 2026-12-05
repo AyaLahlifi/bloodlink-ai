@@ -10,11 +10,12 @@ import DevUi from "../pages/dev/DevUi";
 import Placeholder from "../pages/Placeholder";
 import Home from "../pages/public/Home";
 import Login from "../pages/public/Login";
+import Register from "../pages/public/Register";
 import ProtectedRoute, { GuestRoute } from "./ProtectedRoute";
 
 /**
  * Toutes les URL de l'application.
- * Les pages « Placeholder » sont à remplacer une par une par les vraies pages (docs/FRONTEND.md).
+ * Les pages « Placeholder » seront remplacées progressivement par les vraies pages.
  */
 export default function AppRouter() {
   return (
@@ -26,7 +27,7 @@ export default function AppRouter() {
         {/* Visiteurs seulement */}
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Placeholder title="Inscription" />} />
+          <Route path="/register" element={<Register />} />
         </Route>
       </Route>
 
@@ -49,14 +50,14 @@ export default function AppRouter() {
         </Route>
       </Route>
 
-      {/* Personnel médical : même cadre que le responsable, liens du personnel, sans titre */}
+      {/* Personnel médical : même cadre que le responsable */}
       <Route element={<ProtectedRoute roles={[ROLES.staff]} />}>
         <Route element={<ManagerLayout items={STAFF_NAV} sectionTitle={null} />}>
           <Route path="/personnel" element={<Placeholder title="Espace personnel médical" />} />
         </Route>
       </Route>
 
-      {/* Admin : cadre dédié, sans titre de section */}
+      {/* Admin : cadre dédié */}
       <Route element={<ProtectedRoute roles={[ROLES.admin]} />}>
         <Route element={<AdminLayout />}>
           <Route path="/admin" element={<Placeholder title="Gestion des comptes" />} />
