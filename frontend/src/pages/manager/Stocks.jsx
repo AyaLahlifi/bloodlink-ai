@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
-import { Droplet, WifiOff } from "lucide-react";
+
+import { useEffect, useRef, useState } from "react";
+import { Droplet, Plus, WifiOff } from "lucide-react";
+import { useReducedMotion } from "motion/react";
+import { useLocation } from "react-router-dom";
 import { getStocks } from "../../api/stocks";
 import ManagerTabs from "../../components/manager/ManagerTabs";
 import Stagger, { StaggerItem } from "../../components/motion/Stagger";
+import PublishNeedForm from "../../components/needs/PublishNeedForm";
 import EditStockModal from "../../components/stocks/EditStockModal";
 import StockAlert from "../../components/stocks/StockAlert";
 import StockCard from "../../components/stocks/StockCard";
@@ -54,18 +58,23 @@ function StocksSkeleton() {
 }
 
 /**
- * Gestion des stocks du centre (US3, maquettes 5 et 6).
+ * Gestion des stocks du centre (US3, maquettes 5 et 6) + publication d'une demande (US4).
  * Les données et les statuts (level) viennent de GET /stocks et ne sont jamais recalculés.
  * Même modèle que UrgentNeeds : chargement → erreur (Réessayer) / vide / succès.
- * Hors périmètre (tâche 6, D26) : panneau « Publier une demande », bouton « Nouvelle demande ».
+ * Le formulaire « Publier une demande » est rendu une seule fois :
+ * colonne de droite à partir de xl, sous les cartes avant (D34 : bouton « + » pour y aller).
  */
 export default function Stocks() {
   const { user } = useAuth();
+  const reduceMotion = useReducedMotion();
+  const publishRef = useRef(null);
+  const location = useLocation();
+
   const [status, setStatus] = useState("loading");
   const [stocks, setStocks] = useState([]);
   const [attempt, setAttempt] = useState(0);
   const [syncedAt, setSyncedAt] = useState(null);
-  const [editing, setEditing] = useState(null); // stock en cours de modification, ou null
+  const [editing, setEditing] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -74,7 +83,7 @@ export default function Stocks() {
       .then((data) => {
         if (!active) return;
         setStocks(data);
-        setSyncedAt(new Date()); // D30 : heure du dernier chargement réussi
+        setSyncedAt(new Date());
         setStatus("success");
       })
       .catch(() => {
@@ -91,16 +100,50 @@ export default function Stocks() {
     setAttempt((n) => n + 1);
   };
 
-  // D32 : on remplace la ligne par le stock renvoyé par Laravel (statut recalculé par le serveur)
   const handleSaved = (updated) => {
     setStocks((previous) =>
       previous.map((stock) => (stock.id === updated.id ? updated : stock)),
     );
   };
 
+  // D34 : bouton « + » → formulaire et focus sur « Groupe »
+  const goToPublishForm = () => {
+    const section = publishRef.current;
+    if (!section) return;
+
+    section.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+    section.querySelector("select")?.focus({ preventScroll: true });
+  };
+
+  // D43 : attendre la fin du chargement avant le défilement vers le formulaire
+  const hashHandled = useRef(false);
+
+  useEffect(() => {
+    if (
+      hashHandled.current ||
+      location.hash !== "#publier-demande" ||
+      status === "loading"
+    ) {
+      return;
+    }
+
+    const section = publishRef.current;
+    if (!section) return;
+
+    hashHandled.current = true;
+
+    section.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+    section.querySelector("select")?.focus({ preventScroll: true });
+  }, [location.hash, status, reduceMotion]);
+
   const loaded = status === "success";
 
-  // Mobile : « Centre de Casablanca · 8 groupes suivis » (D29 : nom du centre renvoyé par /me)
   const mobileSubtitle = [user?.center?.name, loaded ? `${stocks.length} groupes suivis` : null]
     .filter(Boolean)
     .join(" · ");
@@ -117,51 +160,66 @@ export default function Stocks() {
         </p>
       </header>
 
-      <ManagerTabs stocksCount={loaded ? stocks.length : undefined} />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
+        <div className="min-w-0 space-y-6">
+          <ManagerTabs stocksCount={loaded ? stocks.length : undefined} />
 
-      {status === "loading" && <StocksSkeleton />}
+          {status === "loading" && <StocksSkeleton />}
 
-      {status === "error" && (
-        <EmptyState
-          icon={WifiOff}
-          title="Impossible de charger les stocks"
-          description="Le service ne répond pas pour le moment. Vérifiez votre connexion, puis réessayez."
-          actionLabel="Réessayer"
-          onAction={retry}
-        />
-      )}
+          {status === "error" && (
+            <EmptyState
+              icon={WifiOff}
+              title="Impossible de charger les stocks"
+              description="Le service ne répond pas pour le moment. Vérifiez votre connexion, puis réessayez."
+              actionLabel="Réessayer"
+              onAction={retry}
+            />
+          )}
 
-      {loaded && stocks.length === 0 && (
-        <EmptyState
-          icon={Droplet}
-          title="Aucun stock pour ce centre"
-          description="Les stocks de votre centre apparaîtront ici dès qu'ils seront enregistrés."
-        />
-      )}
+          {loaded && stocks.length === 0 && (
+            <EmptyState
+              icon={Droplet}
+              title="Aucun stock pour ce centre"
+              description="Les stocks de votre centre apparaîtront ici dès qu'ils seront enregistrés."
+            />
+          )}
 
-      {loaded && stocks.length > 0 && (
-        <>
-          {/* Mobile (maquette 6) : bandeau court au-dessus, puis les cartes */}
-          <div className="space-y-4 lg:hidden">
-            <StockAlert stocks={stocks} compact />
-            <Stagger className="space-y-4">
-              {stocks.map((stock) => (
-                <StaggerItem key={stock.id}>
-                  <StockCard stock={stock} onEdit={setEditing} />
-                </StaggerItem>
-              ))}
-            </Stagger>
-          </div>
+          {loaded && stocks.length > 0 && (
+            <>
+              <div className="space-y-4 lg:hidden">
+                <StockAlert stocks={stocks} compact />
+                <Stagger className="space-y-4">
+                  {stocks.map((stock) => (
+                    <StaggerItem key={stock.id}>
+                      <StockCard stock={stock} onEdit={setEditing} />
+                    </StaggerItem>
+                  ))}
+                </Stagger>
+              </div>
 
-          {/* Desktop (maquette 5) : le tableau, puis le bandeau complet en dessous */}
-          <div className="hidden space-y-6 lg:block">
-            <StockTable stocks={stocks} syncedAt={syncedAt} onEdit={setEditing} />
-            <StockAlert stocks={stocks} />
-          </div>
-        </>
-      )}
+              <div className="hidden space-y-6 lg:block">
+                <StockTable stocks={stocks} syncedAt={syncedAt} onEdit={setEditing} />
+                <StockAlert stocks={stocks} />
+              </div>
+            </>
+          )}
+        </div>
+
+        <div ref={publishRef} id="publier-demande" className="scroll-mt-6">
+          <PublishNeedForm />
+        </div>
+      </div>
 
       <EditStockModal stock={editing} onClose={() => setEditing(null)} onSaved={handleSaved} />
+
+      <button
+        type="button"
+        onClick={goToPublishForm}
+        aria-label="Publier une demande"
+        className="fixed right-5 bottom-24 z-20 flex size-14 items-center justify-center rounded-full bg-blood-600 text-white shadow-lg shadow-blood-600/30 hover:bg-blood-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blood-600 lg:bottom-8 xl:hidden"
+      >
+        <Plus aria-hidden="true" className="size-6" />
+      </button>
     </div>
   );
 }

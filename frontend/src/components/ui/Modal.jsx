@@ -9,11 +9,19 @@ import { X } from "lucide-react";
  * onClose : appelée quand l'utilisateur ferme la fenêtre.
  * title : titre affiché en haut.
  * footer : les boutons du bas (ex. Annuler / Enregistrer), facultatif.
+ * closeDisabled : empêche la fermeture pendant une opération.
  *
- * La balise HTML <dialog> gère automatiquement :
- * Échap, le focus clavier et son retour au bouton d'origine.
+ * La balise HTML <dialog> gère le focus clavier et son retour
+ * au bouton d'origine.
  */
-export default function Modal({ open, onClose, title, children, footer }) {
+export default function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+  closeDisabled = false,
+}) {
   const dialogRef = useRef(null);
   const titleId = useId();
   const reduceMotion = useReducedMotion();
@@ -26,14 +34,20 @@ export default function Modal({ open, onClose, title, children, footer }) {
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  // Ferme la fenêtre
-  const close = () => dialogRef.current.close();
+  // Ferme la fenêtre uniquement si la fermeture est autorisée
+  const close = () => {
+    if (closeDisabled) return;
+    dialogRef.current?.close();
+  };
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
       onClose={onClose}
+      onCancel={(event) => {
+        if (closeDisabled) event.preventDefault();
+      }}
       onClick={(event) => {
         // Fermer uniquement si on clique sur le fond gris
         if (event.target === dialogRef.current) close();
@@ -55,8 +69,9 @@ export default function Modal({ open, onClose, title, children, footer }) {
             <button
               type="button"
               onClick={close}
+              disabled={closeDisabled}
               aria-label="Fermer"
-              className="rounded-lg p-1 text-ink-500 hover:bg-page hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-blood-600"
+              className="rounded-lg p-1 text-ink-500 hover:bg-page hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-blood-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <X size={20} aria-hidden="true" />
             </button>
