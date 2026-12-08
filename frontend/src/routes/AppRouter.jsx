@@ -1,4 +1,3 @@
-
 import { Route, Routes } from "react-router-dom";
 import AdminLayout from "../layouts/AdminLayout";
 import DonorLayout from "../layouts/DonorLayout";
@@ -9,6 +8,7 @@ import { ROLES } from "../lib/roles";
 import Users from "../pages/admin/Users";
 import DevUi from "../pages/dev/DevUi";
 import DonorHome from "../pages/donor/DonorHome";
+import DonorProfile from "../pages/donor/DonorProfile";
 import Dashboard from "../pages/manager/Dashboard";
 import Requests from "../pages/manager/Requests";
 import Stocks from "../pages/manager/Stocks";
@@ -40,6 +40,7 @@ export default function AppRouter() {
       <Route element={<ProtectedRoute roles={[ROLES.donor]} />}>
         <Route element={<DonorLayout />}>
           <Route path="/donneur" element={<DonorHome />} />
+          <Route path="/donneur/profil" element={<DonorProfile />} />
         </Route>
       </Route>
 
