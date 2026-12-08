@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\SlotFactory;
+use App\Enums\AppointmentStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -52,5 +53,14 @@ class Slot extends Model
     public function appointments(): HasMany
     {
         return $this->hasMany(Appointment::class);
+    }
+        /**
+     * Rendez-vous qui occupent une place : tous sauf les annulés.
+     *
+     * @return HasMany<Appointment, $this>
+     */
+    public function activeAppointments(): HasMany
+    {
+        return $this->appointments()->where('status', '!=', AppointmentStatus::Cancelled);
     }
 }

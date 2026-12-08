@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\StockController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\AppointmentController;
+use App\Http\Controllers\Api\SlotController;
 
 // Toutes ces routes sont préfixées par /api (voir docs/API.md).
 
@@ -36,6 +38,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/my/notifications', [NotificationController::class, 'index']);
         Route::patch('/my/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
         Route::patch('/my/notifications/{notification}/read', [NotificationController::class, 'markAsRead']);
+        Route::get('/slots', [SlotController::class, 'index']);
+        Route::get('/my/appointments', [AppointmentController::class, 'mine']);
+        Route::post('/appointments', [AppointmentController::class, 'store']);
+        Route::patch('/appointments/{appointment}/cancel', [AppointmentController::class, 'cancel']); 
     });
 
     // Admin
