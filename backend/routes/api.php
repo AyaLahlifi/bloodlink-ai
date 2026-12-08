@@ -10,6 +10,8 @@ use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\SlotController;
+use App\Http\Controllers\Api\CenterAppointmentController;
+use App\Http\Controllers\Api\DashboardController;
 
 // Toutes ces routes sont préfixées par /api (voir docs/API.md).
 
@@ -31,6 +33,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/needs/eligible-donors/count', [NeedController::class, 'eligibleDonorsCount']);
         Route::post('/needs', [NeedController::class, 'store']);
         Route::patch('/needs/{bloodRequest}', [NeedController::class, 'update']);
+        Route::get('/dashboard', [DashboardController::class, 'show']); 
+    });
+    
+    // Responsable et personnel médical : rendez-vous de LEUR centre
+    Route::middleware('role:responsable,personnel_medical')->group(function () {
+        Route::get('/appointments', [CenterAppointmentController::class, 'index']);
+        Route::patch('/appointments/{appointment}', [CenterAppointmentController::class, 'update']);
     });
     // Donneur
     Route::middleware('role:donneur')->group(function () {
