@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\EligibilityController;
 use App\Http\Controllers\Api\NeedController;
 use App\Http\Controllers\Api\ProfileController;
@@ -32,6 +33,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Donneur
     Route::middleware('role:donneur')->group(function () {
         Route::get('/my/eligibility', [EligibilityController::class, 'show']);
+        Route::get('/my/notifications', [NotificationController::class, 'index']);
+        Route::patch('/my/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+        Route::patch('/my/notifications/{notification}/read', [NotificationController::class, 'markAsRead']);
     });
 
     // Admin
