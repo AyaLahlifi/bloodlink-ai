@@ -15,13 +15,25 @@ const FOCUS =
 const linkClass = ({ isActive }) =>
   `${FOCUS} ${isActive ? "font-semibold text-blood-600" : "text-ink-900"}`;
 
+/** Pastille rouge avec un nombre (ex. notifications non lues). Rien si 0 ou inconnu. */
+function CountBadge({ count }) {
+  if (!count) return null;
+  return (
+    <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-blood-600 px-1.5 py-0.5 text-xs leading-none font-semibold text-white">
+      {count > 99 ? "99+" : count}
+      <span className="sr-only"> non lues</span>
+    </span>
+  );
+}
+
 /**
  * Barre du haut de l'espace donneur (décisions D2 et D13, pas de maquette).
  * Même structure que la navbar publique (hauteurs, marges, logo, menu mobile),
  * mais avec les liens de DONOR_NAV, le prénom et le bouton « Se déconnecter ».
  * Les liens ajoutés plus tard dans DONOR_NAV (tâche 8) apparaissent automatiquement.
+ * badges : { [url]: nombre } — ex. { "/donneur/notifications": 3 } (US5, fourni par DonorLayout)
  */
-export default function DonorNavbar() {
+export default function DonorNavbar({ badges = {} }) {
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef(null);
@@ -43,6 +55,7 @@ export default function DonorNavbar() {
 
   const firstName = (user.name ?? "").split(" ")[0];
   const closeMenu = () => setMenuOpen(false);
+  const hasBadge = Object.values(badges).some((count) => count > 0);
 
   return (
     <header className="border-b border-line bg-sky-50">
@@ -59,6 +72,7 @@ export default function DonorNavbar() {
           {DONOR_NAV.map(({ to, label, end }) => (
             <NavLink key={to} to={to} end={end} className={linkClass}>
               {label}
+              <CountBadge count={badges[to]} />
             </NavLink>
           ))}
         </nav>
@@ -71,17 +85,20 @@ export default function DonorNavbar() {
           </Button>
         </div>
 
-        {/* Mobile : bouton qui ouvre / ferme le menu */}
+        {/* Mobile : bouton qui ouvre / ferme le menu (point rouge si non lues) */}
         <button
           ref={menuButtonRef}
           type="button"
           aria-expanded={menuOpen}
           aria-controls="menu-donneur"
-          aria-label={menuOpen ? "Fermer le menu" : "Ouvrir le menu"}
+          aria-label={`${menuOpen ? "Fermer le menu" : "Ouvrir le menu"}${hasBadge ? " (notifications non lues)" : ""}`}
           onClick={() => setMenuOpen(!menuOpen)}
-          className={`-mr-2 p-2 text-ink-900 lg:hidden ${FOCUS}`}
+          className={`relative -mr-2 p-2 text-ink-900 lg:hidden ${FOCUS}`}
         >
           {menuOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
+          {hasBadge && !menuOpen && (
+            <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-2 rounded-full bg-blood-600" />
+          )}
         </button>
       </div>
 
@@ -98,6 +115,7 @@ export default function DonorNavbar() {
                 className={(state) => `py-3 ${linkClass(state)}`}
               >
                 {label}
+                <CountBadge count={badges[to]} />
               </NavLink>
             ))}
           </nav>
