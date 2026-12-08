@@ -7,6 +7,7 @@ import { STAFF_NAV } from "../lib/navigation";
 import { ROLES } from "../lib/roles";
 import Users from "../pages/admin/Users";
 import DevUi from "../pages/dev/DevUi";
+import Dashboard from "../pages/manager/Dashboard";
 import Requests from "../pages/manager/Requests";
 import Stocks from "../pages/manager/Stocks";
 import Placeholder from "../pages/Placeholder";
@@ -43,7 +44,7 @@ export default function AppRouter() {
       {/* Responsable de centre : Sidebar + Topbar + barre d'onglets mobile */}
       <Route element={<ProtectedRoute roles={[ROLES.manager]} />}>
         <Route element={<ManagerLayout />}>
-          <Route path="/responsable" element={<Placeholder title="Tableau de bord" />} />
+          <Route path="/responsable" element={<Dashboard />} />
           <Route path="/responsable/stocks" element={<Stocks />} />
           <Route path="/responsable/demandes" element={<Requests />} />
           <Route path="/responsable/rendez-vous" element={<Placeholder title="Rendez-vous" />} />
