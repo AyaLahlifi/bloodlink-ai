@@ -42,7 +42,7 @@ export const ADMIN_NAV = [
   { to: "/admin", label: "Comptes", short: "Comptes", icon: Users, end: true, mobile: true },
 ];
 
-/** Donneur (US5 : notifications). */
+/** Donneur (US5 : notifications, US6 : rendez-vous). */
 export const DONOR_NAV = [
   {
     to: "/donneur",
@@ -50,6 +50,13 @@ export const DONOR_NAV = [
     short: "Accueil",
     icon: House,
     end: true,
+    mobile: true,
+  },
+  {
+    to: "/donneur/rendez-vous",
+    label: "Mes rendez-vous",
+    short: "RDV",
+    icon: CalendarDays,
     mobile: true,
   },
   {

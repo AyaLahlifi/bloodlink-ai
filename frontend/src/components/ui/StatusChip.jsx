@@ -1,4 +1,3 @@
-
 // Valeur envoyée par Laravel → texte affiché + famille de couleur
 const STATUSES = {
   // Niveau de stock
@@ -11,6 +10,12 @@ const STATUSES = {
   satisfaite: { label: "Satisfaite", tone: "ok" },
   expiree: { label: "Expirée", tone: "neutral" },
   annulee: { label: "Annulée", tone: "neutral" },
+
+  // Statut d'un rendez-vous (AppointmentStatus, US6 — D72)
+  en_attente: { label: "En attente", tone: "warn" },
+  confirme: { label: "Confirmé", tone: "ok" },
+  annule: { label: "Annulé", tone: "neutral" },
+  honore: { label: "Honoré", tone: "ok" },
 };
 
 // Couleurs de chaque famille
@@ -23,7 +28,7 @@ const TONES = {
 
 /**
  * Étiquette de statut avec un point de couleur.
- * status : la valeur envoyée par Laravel ("critique", "ouverte"…)
+ * status : la valeur envoyée par Laravel ("critique", "ouverte", "confirme"…)
  */
 export default function StatusChip({ status, className = "" }) {
   // Valeur inconnue : affichage en gris
