@@ -26,16 +26,17 @@ Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `dev
 
 ## Donneur
 
-| Statut | Méthode | Route                                 | Rôle    | Corps → Réponse                                                                        |
-| ------ | ------- | ------------------------------------- | ------- | -------------------------------------------------------------------------------------- |
-| ⏳     | GET     | `/my/notifications`                   | donneur | → liste paginée `{id, type, message, blood_request, appointment, read_at, created_at}` |
-| ⏳     | PATCH   | `/my/notifications/{id}/read`         | donneur | → 204                                                                                  |
-| ✅     | GET     | `/my/eligibility`                     | donneur | → `{eligible, next_possible_date, last_donation_at}`                                   |
-| ⏳     | GET     | `/slots?center_id=&blood_request_id=` | donneur | → créneaux avec `remaining`                                                            |
-| ⏳     | POST    | `/appointments`                       | donneur | `{slot_id, blood_request_id?}` → RDV (422 si non éligible ou complet)                  |
-| ⏳     | PATCH   | `/appointments/{id}/cancel`           | donneur | → RDV                                                                                  |
-| ⏳     | GET     | `/my/appointments`                    | donneur | → RDV à venir et passés                                                                |
-| ⏳     | GET     | `/my/donations`                       | donneur | → historique des dons                                                                  |
+| Statut | Méthode | Route                                 | Rôle    | Corps → Réponse                                                                                                                                                                                          |
+| ------ | ------- | ------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ✅     | GET     | `/my/notifications?page=`             | donneur | → liste paginée, non lues d'abord puis les plus récentes : `{ data: [{id, type, message, blood_request, appointment, read_at, created_at}], meta: {current_page, last_page, total, unread_count} }`. `blood_request` a le même format que dans `/needs` (avec `center`) ; `appointment` vaut `null` jusqu'à US6 |
+| ✅     | PATCH   | `/my/notifications/{id}/read`         | donneur | → 204 (404 si la notification appartient à un autre donneur ; une 2ᵉ lecture garde la date de la 1ʳᵉ)                                                                                                    |
+| ✅     | PATCH   | `/my/notifications/read-all`          | donneur | → 204 (marque toutes ses notifications non lues comme lues)                                                                                                                                              |
+| ✅     | GET     | `/my/eligibility`                     | donneur | → `{eligible, next_possible_date, last_donation_at}`                                                                                                                                                     |
+| ⏳     | GET     | `/slots?center_id=&blood_request_id=` | donneur | → créneaux avec `remaining`                                                                                                                                                                              |
+| ⏳     | POST    | `/appointments`                       | donneur | `{slot_id, blood_request_id?}` → RDV (422 si non éligible ou complet)                                                                                                                                    |
+| ⏳     | PATCH   | `/appointments/{id}/cancel`           | donneur | → RDV                                                                                                                                                                                                    |
+| ⏳     | GET     | `/my/appointments`                    | donneur | → RDV à venir et passés                                                                                                                                                                                  |
+| ⏳     | GET     | `/my/donations`                       | donneur | → historique des dons                                                                                                                                                                                    |
 
 ## Responsable : tableau de bord et IA
 
@@ -63,3 +64,5 @@ Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `dev
 - Erreur de validation (422) : `{ "message": "…", "errors": { "champ": ["…"] } }`
 - 401 : non connecté → React redirige vers `/login`. 403 : mauvais rôle.
 - Listes paginées : `{ data: [...], meta: { current_page, last_page, total } }`
+
+- Listes paginées : `{ data: [...], meta: { current_page, last_page, total } }` (certaines listes ajoutent un champ dans `meta`, ex. `unread_count` pour `/my/notifications`)
