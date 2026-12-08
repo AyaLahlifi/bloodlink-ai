@@ -5,6 +5,7 @@ import ManagerLayout from "../layouts/ManagerLayout";
 import PublicLayout from "../layouts/PublicLayout";
 import { STAFF_NAV } from "../lib/navigation";
 import { ROLES } from "../lib/roles";
+import Users from "../pages/admin/Users";
 import DevUi from "../pages/dev/DevUi";
 import Requests from "../pages/manager/Requests";
 import Stocks from "../pages/manager/Stocks";
@@ -61,7 +62,7 @@ export default function AppRouter() {
       {/* Admin : cadre dédié */}
       <Route element={<ProtectedRoute roles={[ROLES.admin]} />}>
         <Route element={<AdminLayout />}>
-          <Route path="/admin" element={<Placeholder title="Gestion des comptes" />} />
+          <Route path="/admin" element={<Users />} />
         </Route>
       </Route>
 
