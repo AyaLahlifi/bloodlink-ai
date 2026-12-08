@@ -1,3 +1,4 @@
+
 import { Route, Routes } from "react-router-dom";
 import AdminLayout from "../layouts/AdminLayout";
 import DonorLayout from "../layouts/DonorLayout";
@@ -7,6 +8,7 @@ import { STAFF_NAV } from "../lib/navigation";
 import { ROLES } from "../lib/roles";
 import Users from "../pages/admin/Users";
 import DevUi from "../pages/dev/DevUi";
+import DonorHome from "../pages/donor/DonorHome";
 import Dashboard from "../pages/manager/Dashboard";
 import Requests from "../pages/manager/Requests";
 import Stocks from "../pages/manager/Stocks";
@@ -37,7 +39,7 @@ export default function AppRouter() {
       {/* Donneur : barre du donneur + pied de page (D2, D11, D13) */}
       <Route element={<ProtectedRoute roles={[ROLES.donor]} />}>
         <Route element={<DonorLayout />}>
-          <Route path="/donneur" element={<Placeholder title="Espace donneur" />} />
+          <Route path="/donneur" element={<DonorHome />} />
         </Route>
       </Route>
 
