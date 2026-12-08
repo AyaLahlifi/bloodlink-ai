@@ -1,22 +1,32 @@
+
 import { Route, Routes } from "react-router-dom";
+
 import AdminLayout from "../layouts/AdminLayout";
 import DonorLayout from "../layouts/DonorLayout";
 import ManagerLayout from "../layouts/ManagerLayout";
 import PublicLayout from "../layouts/PublicLayout";
+
 import { STAFF_NAV } from "../lib/navigation";
 import { ROLES } from "../lib/roles";
+
 import Users from "../pages/admin/Users";
 import DevUi from "../pages/dev/DevUi";
+
+import BookAppointment from "../pages/donor/BookAppointment";
 import DonorHome from "../pages/donor/DonorHome";
 import DonorProfile from "../pages/donor/DonorProfile";
+import MyAppointments from "../pages/donor/MyAppointments";
 import Notifications from "../pages/donor/Notifications";
+
 import Dashboard from "../pages/manager/Dashboard";
 import Requests from "../pages/manager/Requests";
 import Stocks from "../pages/manager/Stocks";
+
 import Placeholder from "../pages/Placeholder";
 import Home from "../pages/public/Home";
 import Login from "../pages/public/Login";
 import Register from "../pages/public/Register";
+
 import ProtectedRoute, { GuestRoute } from "./ProtectedRoute";
 
 /**
@@ -42,6 +52,8 @@ export default function AppRouter() {
         <Route element={<DonorLayout />}>
           <Route path="/donneur" element={<DonorHome />} />
           <Route path="/donneur/profil" element={<DonorProfile />} />
+          <Route path="/donneur/rendez-vous" element={<MyAppointments />} />
+          <Route path="/donneur/reserver" element={<BookAppointment />} />
           <Route path="/donneur/notifications" element={<Notifications />} />
         </Route>
       </Route>
