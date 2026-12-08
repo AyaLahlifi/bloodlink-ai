@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\AppointmentStatus;
 use Database\Factories\AppointmentFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -54,6 +56,19 @@ class Appointment extends Model
     public function bloodRequest(): BelongsTo
     {
         return $this->belongsTo(BloodRequest::class);
+    }
+
+        /**
+     * Rendez-vous d'un centre pour une journée (tableau de bord et page « Rendez-vous », US7).
+     * Exemple : Appointment::forCenterOn($centerId, today())->get()
+     *
+     * @param  Builder<Appointment>  $query
+     */
+    public function scopeForCenterOn(Builder $query, int $centerId, Carbon $day): void
+    {
+        $query->whereHas('slot', fn (Builder $slot) => $slot
+            ->where('center_id', $centerId)
+            ->whereBetween('starts_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()]));
     }
 
     /**
