@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Inbox, UserPen, WifiOff } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { getMyEligibility } from "../../api/donor";
 import { getNeeds } from "../../api/needs";
 import EligibilityCard from "../../components/donor/EligibilityCard";
@@ -51,10 +52,12 @@ function NeedsSkeleton() {
  * Accueil du donneur.
  * Éligibilité : GET /my/eligibility.
  * Besoins : GET /needs filtré par ville et groupe sanguin.
- * Aucun bouton de réservation : cette API n'existe pas encore.
+ * « Réserver » ouvre /donneur/reserver?besoin=ID (US6) : créneaux du centre de la demande,
+ * jusqu'à sa date limite.
  */
 export default function DonorHome() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const city = user?.city ?? "";
   const bloodGroup = user?.donor_profile?.blood_group ?? "";
   const profileComplete = Boolean(city) && Boolean(bloodGroup);
@@ -113,6 +116,11 @@ export default function DonorHome() {
   const retryNeeds = () => {
     setNeedsStatus("loading");
     setNeedsAttempt((n) => n + 1);
+  };
+
+  // Besoin compatible → réservation liée à cette demande (BookAppointment lit ?besoin=ID)
+  const handleReserve = (need) => {
+    navigate(`/donneur/reserver?besoin=${need.id}`);
   };
 
   const firstName = user?.name?.split(" ")[0] ?? "";
@@ -200,7 +208,7 @@ export default function DonorHome() {
           <Stagger className="grid gap-5 lg:grid-cols-3">
             {needs.map((need) => (
               <StaggerItem key={need.id}>
-                <NeedCard need={need} />
+                <NeedCard need={need} onReserve={handleReserve} />
               </StaggerItem>
             ))}
           </Stagger>

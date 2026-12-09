@@ -29,6 +29,8 @@ const APPOINTMENT_STATUS = {
  * - notification : { id, type, message, blood_request, appointment, read_at, created_at }
  * - onMarkRead(notification) : bouton « Marquer comme lue » (seulement si non lue)
  * - busy : désactive le bouton pendant un envoi
+ * Besoin encore ouvert → « Réserver un créneau » ouvre /donneur/reserver?besoin=ID (US6) ;
+ * si la demande a expiré entre-temps, la page de réservation affiche « plus disponible ».
  */
 export default function NotificationItem({ notification, onMarkRead, busy = false }) {
   const { type, message, blood_request: need, appointment, read_at: readAt, created_at: createdAt } =
@@ -37,6 +39,10 @@ export default function NotificationItem({ notification, onMarkRead, busy = fals
   const config = TYPES[type] ?? FALLBACK_TYPE;
   const Icon = config.icon;
   const quantity = need?.quantity;
+  const canReserve =
+    type === "alerte_besoin" &&
+    need?.status === "ouverte" &&
+    Boolean(need?.id);
 
   return (
     <Card as="article" aria-label={`${config.label}${unread ? ", non lue" : ""}`} className=" relative overflow-hidden">
@@ -89,12 +95,12 @@ export default function NotificationItem({ notification, onMarkRead, busy = fals
           )}
 
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {need?.status === "ouverte" && (
+            {canReserve && (
               <Link
-                to="/donneur"
+                to={`/donneur/reserver?besoin=${need.id}`}
                 className="rounded-lg px-3 py-2 text-sm font-semibold text-blood-600 hover:bg-blood-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blood-600"
               >
-                Voir les besoins près de chez moi
+                Réserver un créneau
               </Link>
             )}
             {unread && (

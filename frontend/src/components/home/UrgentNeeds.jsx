@@ -4,7 +4,7 @@ import { ArrowRight, Inbox, WifiOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getNeeds } from "../../api/needs";
 import { useAuth } from "../../context/auth";
-import { homeFor, ROLES } from "../../lib/roles";
+import { ROLES } from "../../lib/roles";
 import Stagger, { StaggerItem } from "../motion/Stagger";
 import Card from "../ui/Card";
 import EmptyState from "../ui/EmptyState";
@@ -61,9 +61,13 @@ export default function UrgentNeeds() {
     setAttempt((n) => n + 1);
   };
 
+  // « Réserver » : visiteur → connexion ; donneur → réservation liée à ce besoin (US6, D73) ;
+  // autres rôles → pas de bouton (onReserve non défini, comportement inchangé).
   let onReserve;
   if (!user) onReserve = () => navigate("/login");
-  else if (user.role === ROLES.donor) onReserve = () => navigate(homeFor(user));
+  else if (user.role === ROLES.donor) {
+    onReserve = (need) => navigate(`/donneur/reserver?besoin=${need.id}`);
+  }
 
   return (
     <section
