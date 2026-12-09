@@ -34,5 +34,11 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+        // Service Python de prévision TimesFM (US11)
+    'forecast' => [
+        'url' => env('FORECAST_SERVICE_URL', 'http://127.0.0.1:8001'),
+        'timeout' => env('FORECAST_SERVICE_TIMEOUT', 30),
+    ],
+
 
 ];
