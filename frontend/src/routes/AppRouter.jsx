@@ -18,6 +18,7 @@ import DonorProfile from "../pages/donor/DonorProfile";
 import MyAppointments from "../pages/donor/MyAppointments";
 import Notifications from "../pages/donor/Notifications";
 
+import CenterAppointments from "../pages/manager/CenterAppointments";
 import Dashboard from "../pages/manager/Dashboard";
 import Requests from "../pages/manager/Requests";
 import Stocks from "../pages/manager/Stocks";
@@ -64,16 +65,25 @@ export default function AppRouter() {
           <Route path="/responsable" element={<Dashboard />} />
           <Route path="/responsable/stocks" element={<Stocks />} />
           <Route path="/responsable/demandes" element={<Requests />} />
-          <Route path="/responsable/rendez-vous" element={<Placeholder title="Rendez-vous" />} />
-          <Route path="/responsable/previsions" element={<Placeholder title="Prévisions IA" />} />
-          <Route path="/responsable/parametres" element={<Placeholder title="Paramètres" />} />
+          <Route
+            path="/responsable/rendez-vous"
+            element={<CenterAppointments />}
+          />
+          <Route
+            path="/responsable/previsions"
+            element={<Placeholder title="Prévisions IA" />}
+          />
+          <Route
+            path="/responsable/parametres"
+            element={<Placeholder title="Paramètres" />}
+          />
         </Route>
       </Route>
 
       {/* Personnel médical : même cadre que le responsable */}
       <Route element={<ProtectedRoute roles={[ROLES.staff]} />}>
         <Route element={<ManagerLayout items={STAFF_NAV} sectionTitle={null} />}>
-          <Route path="/personnel" element={<Placeholder title="Espace personnel médical" />} />
+          <Route path="/personnel" element={<CenterAppointments />} />
         </Route>
       </Route>
 
