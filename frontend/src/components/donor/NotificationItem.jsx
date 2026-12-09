@@ -16,14 +16,6 @@ const TYPES = {
 };
 const FALLBACK_TYPE = { icon: Droplet, circle: "bg-page text-ink-500", label: "Notification" };
 
-// AppointmentStatus (Laravel) : StatusChip ne connaît pas ces valeurs, on ne le modifie pas
-const APPOINTMENT_STATUS = {
-  en_attente: "En attente",
-  confirme: "Confirmé",
-  annule: "Annulé",
-  honore: "Honoré",
-};
-
 /**
  * Une notification du donneur (US5), affichée telle que la renvoie GET /my/notifications.
  * - notification : { id, type, message, blood_request, appointment, read_at, created_at }
@@ -31,6 +23,7 @@ const APPOINTMENT_STATUS = {
  * - busy : désactive le bouton pendant un envoi
  * Besoin encore ouvert → « Réserver un créneau » ouvre /donneur/reserver?besoin=ID (US6) ;
  * si la demande a expiré entre-temps, la page de réservation affiche « plus disponible ».
+ * Statut du rendez-vous lié : StatusChip (en_attente, confirme, annule, honore — D72).
  */
 export default function NotificationItem({ notification, onMarkRead, busy = false }) {
   const { type, message, blood_request: need, appointment, read_at: readAt, created_at: createdAt } =
@@ -88,9 +81,10 @@ export default function NotificationItem({ notification, onMarkRead, busy = fals
 
           {/* Le rendez-vous lié : Laravel n'envoie que { id, status, reserved_at } */}
           {appointment && (
-            <p className="text-sm text-ink-500">
-              Rendez-vous : {APPOINTMENT_STATUS[appointment.status] ?? appointment.status} ·
-              réservé le {formatDayTime(appointment.reserved_at)}
+            <p className="flex flex-wrap items-center gap-2 text-sm text-ink-500">
+              Rendez-vous :
+              <StatusChip status={appointment.status} />
+              <span>· réservé le {formatDayTime(appointment.reserved_at)}</span>
             </p>
           )}
 
