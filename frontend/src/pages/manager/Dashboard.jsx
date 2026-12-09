@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { getDashboard } from "../../api/dashboard";
+import AiSuggestions from "../../components/dashboard/AiSuggestions";
 import DemandChart from "../../components/dashboard/DemandChart";
 import StockByGroupChart from "../../components/dashboard/StockByGroupChart";
 import TodayAppointments from "../../components/dashboard/TodayAppointments";
@@ -249,6 +250,9 @@ export default function Dashboard() {
 
             <DemandChart series={dashboard.demand_series} />
           </div>
+
+          {/* Suggestions de l'IA (US11) : affichées seulement s'il y en a en attente */}
+          <AiSuggestions />
 
           <TodayAppointments
             appointments={dashboard.today_appointments}
