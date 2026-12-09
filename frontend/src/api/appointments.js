@@ -1,27 +1,40 @@
+
 import client from "./client";
 
-// Créneaux et rendez-vous du donneur (US6). Voir docs/API.md, section « Donneur ».
+// ==============================
+// US6 : Rendez-vous côté donneur
+// ==============================
 
-/**
- * filters : { center_id?, blood_request_id? }
- * → créneaux à venir (14 jours, ou jusqu'à la date limite de la demande), triés par date :
- *   [{ id, starts_at, ends_at, capacity, remaining, center: { id, name, city, address }, campaign }]
- * Les créneaux complets sont renvoyés avec remaining = 0.
- */
+// Récupérer les créneaux disponibles
 export const getSlots = (filters = {}) =>
   client.get("/slots", { params: filters }).then((response) => response.data);
 
-/** → tous ses rendez-vous, du plus récent au plus ancien : [{ id, status, reserved_at, can_cancel, slot, blood_request }] */
+// Récupérer les rendez-vous du donneur connecté
 export const getMyAppointments = () =>
   client.get("/my/appointments").then((response) => response.data);
 
-/**
- * data : { slot_id, blood_request_id? } → le rendez-vous créé (statut « en_attente »).
- * 422 avec un message si : créneau passé ou complet, non éligible, rendez-vous déjà prévu, demande close…
- */
+// Réserver un rendez-vous
 export const bookAppointment = (data) =>
   client.post("/appointments", data).then((response) => response.data);
 
-/** → le rendez-vous annulé (statut « annule »). 404 si ce n'est pas le sien, 422 s'il ne peut plus être annulé. */
+// Annuler un rendez-vous côté donneur
 export const cancelAppointment = (id) =>
   client.patch(`/appointments/${id}/cancel`).then((response) => response.data);
+
+// ==============================
+// US7 : Rendez-vous côté centre
+// ==============================
+
+// Récupérer les rendez-vous du centre pour une date donnée
+// date : "AAAA-MM-JJ" (facultatif)
+export const getCenterAppointments = (date) =>
+  client
+    .get("/appointments", { params: date ? { date } : {} })
+    .then((response) => response.data);
+
+// Modifier le statut d'un rendez-vous côté centre
+// status : "confirme" ou "annule"
+export const updateAppointmentStatus = (id, status) =>
+  client
+    .patch(`/appointments/${id}`, { status })
+    .then((response) => response.data);
