@@ -12,7 +12,8 @@ use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\SlotController;
 use App\Http\Controllers\Api\CenterAppointmentController;
 use App\Http\Controllers\Api\DashboardController;
-
+use App\Http\Controllers\Api\AiSuggestionController;
+use App\Http\Controllers\Api\ForecastController;
 // Toutes ces routes sont préfixées par /api (voir docs/API.md).
 
 // Routes publiques
@@ -34,6 +35,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/needs', [NeedController::class, 'store']);
         Route::patch('/needs/{bloodRequest}', [NeedController::class, 'update']);
         Route::get('/dashboard', [DashboardController::class, 'show']); 
+        Route::get('/forecasts', [ForecastController::class, 'index']);
+        Route::post('/forecasts/refresh', [ForecastController::class, 'refresh']);
+        Route::get('/ai/suggestions', [AiSuggestionController::class, 'index']);
+        Route::patch('/ai/suggestions/{aiSuggestion}', [AiSuggestionController::class, 'update']);
     });
     
     // Responsable et personnel médical : rendez-vous de LEUR centre

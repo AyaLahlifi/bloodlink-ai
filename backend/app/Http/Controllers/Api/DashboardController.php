@@ -11,6 +11,7 @@ use App\Http\Resources\StockResource;
 use App\Models\Appointment;
 use App\Models\BloodRequest;
 use App\Models\Stock;
+use App\Services\ForecastService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -26,7 +27,7 @@ class DashboardController extends Controller
     /**
      * ?blood_group=O%2B (par défaut O+) choisit le groupe du graphique « Demande ».
      */
-    public function show(Request $request): JsonResponse
+    public function show(Request $request, ForecastService $forecasts): JsonResponse
     {
         $data = $request->validate([
             'blood_group' => ['sometimes', Rule::enum(BloodGroup::class)],
@@ -61,37 +62,13 @@ class DashboardController extends Controller
             'stocks_by_group' => StockResource::collection($stocks),
             'demand_series' => [
                 'blood_group' => $group,
-                'history' => $this->demandHistory($centerId, $group),
-                'forecast' => [], // rempli par les prévisions TimesFM (US11)
+                'history' => $forecasts->dailyHistory($centerId, $group, self::HISTORY_DAYS),
+                // Prévisions TimesFM enregistrées (US11) : [] tant que « forecasts:generate » n'a pas tourné
+                'forecast' => ForecastController::toSeries(ForecastController::upcoming($centerId, $group)),
             ],
             'today_appointments' => CenterAppointmentResource::collection($todayAppointments),
         ]);
     }
 
-    /**
-     * Poches demandées par jour (date de la demande) sur les HISTORY_DAYS derniers jours, aujourd'hui compris.
-     * Les jours sans demande valent 0, pour que le graphique ait toujours le même nombre de barres.
-     *
-     * @return list<array{date: string, quantity: int}>
-     */
-    private function demandHistory(int $centerId, BloodGroup $group): array
-    {
-        $from = today()->subDays(self::HISTORY_DAYS - 1);
-
-        // Regroupement en PHP (et pas en SQL) : même résultat sur MySQL et sur SQLite (tests)
-        $perDay = BloodRequest::where('center_id', $centerId)
-            ->where('blood_group', $group)
-            ->where('requested_at', '>=', $from)
-            ->get(['quantity', 'requested_at'])
-            ->groupBy(fn (BloodRequest $need) => $need->requested_at->toDateString())
-            ->map->sum('quantity');
-
-        return collect(range(0, self::HISTORY_DAYS - 1))
-            ->map(function (int $offset) use ($from, $perDay) {
-                $date = $from->copy()->addDays($offset)->toDateString();
-
-                return ['date' => $date, 'quantity' => (int) ($perDay[$date] ?? 0)];
-            })
-            ->all();
-    }
+    
 }
