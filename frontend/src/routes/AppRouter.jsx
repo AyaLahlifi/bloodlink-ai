@@ -20,6 +20,7 @@ import Notifications from "../pages/donor/Notifications";
 
 import CenterAppointments from "../pages/manager/CenterAppointments";
 import Dashboard from "../pages/manager/Dashboard";
+import Forecasts from "../pages/manager/Forecasts";
 import Requests from "../pages/manager/Requests";
 import Stocks from "../pages/manager/Stocks";
 
@@ -69,10 +70,7 @@ export default function AppRouter() {
             path="/responsable/rendez-vous"
             element={<CenterAppointments />}
           />
-          <Route
-            path="/responsable/previsions"
-            element={<Placeholder title="Prévisions IA" />}
-          />
+          <Route path="/responsable/previsions" element={<Forecasts />} />
           <Route
             path="/responsable/parametres"
             element={<Placeholder title="Paramètres" />}
