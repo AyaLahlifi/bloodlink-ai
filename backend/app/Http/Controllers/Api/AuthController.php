@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\BloodGroup;
+use App\Support\AccountRules;
 use App\Enums\Role;
 use App\Enums\Sex;
 use App\Http\Controllers\Controller;
@@ -27,16 +28,19 @@ class AuthController extends Controller
      */
     public function register(Request $request): JsonResponse
     {
+        // E-mail en minuscules, téléphone au format 06XXXXXXXX, espaces du nom nettoyés
+        AccountRules::normalize($request);
+
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'phone' => ['required', 'string', 'max:20'],
-            'city' => ['required', 'string', 'max:100'],
+            'name' => ['required', ...AccountRules::name()],
+            'email' => ['required', ...AccountRules::email(), 'unique:users,email'],
+            'password' => ['required', ...AccountRules::password()],
+            'phone' => ['required', ...AccountRules::phone()],
+            'city' => ['required', ...AccountRules::city()],
             'blood_group' => ['required', Rule::enum(BloodGroup::class)],
             'sex' => ['required', Rule::enum(Sex::class)],
             'birth_date' => ['required', 'date', 'before:today'],
-        ]);
+        ], AccountRules::messages());
 
         // Transaction : si la création du profil échoue, le compte n'est pas créé non plus.
         $user = DB::transaction(function () use ($data) {
@@ -62,7 +66,8 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $user = User::where('email', $data['email'])->first();
+                // Les e-mails sont enregistrés en minuscules : « Sofia@BloodLink.test » marche aussi
+        $user = User::where('email', mb_strtolower(trim($data['email'])))->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages([

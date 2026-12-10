@@ -16,8 +16,8 @@ function registrationData(array $overrides = []): array
     return [
         'name' => 'Amine Test',
         'email' => 'amine.test@example.com',
-        'password' => 'motdepasse123',
-        'password_confirmation' => 'motdepasse123',
+        'password' => 'Sang#Don2026',
+        'password_confirmation' => 'Sang#Don2026',
         'phone' => '0612345678',
         'city' => 'Casablanca',
         'blood_group' => 'O+',
