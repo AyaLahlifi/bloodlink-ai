@@ -15,12 +15,15 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\AiSuggestionController;
 use App\Http\Controllers\Api\ForecastController;
 use App\Http\Controllers\Api\DonationController;
+use App\Http\Controllers\Api\CampaignController;
 // Toutes ces routes sont préfixées par /api (voir docs/API.md).
 
 // Routes publiques
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 Route::get('/needs', [NeedController::class, 'index']);
+// Campagnes de collecte en cours ou à venir (US2)
+Route::get('/campaigns', [CampaignController::class, 'index']);
 // Liste des villes du Maroc pour l'inscription et le profil                    // ← NOUVEAU
 Route::get('/cities', fn () => response()->json(config('bloodlink.cities')));   // ← NOUVEAU
 
