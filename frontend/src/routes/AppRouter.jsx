@@ -22,6 +22,7 @@ import CenterAppointments from "../pages/manager/CenterAppointments";
 import Dashboard from "../pages/manager/Dashboard";
 import Forecasts from "../pages/manager/Forecasts";
 import Requests from "../pages/manager/Requests";
+import Settings from "../pages/manager/Settings";
 import Stocks from "../pages/manager/Stocks";
 
 import Placeholder from "../pages/Placeholder";
@@ -71,10 +72,7 @@ export default function AppRouter() {
             element={<CenterAppointments />}
           />
           <Route path="/responsable/previsions" element={<Forecasts />} />
-          <Route
-            path="/responsable/parametres"
-            element={<Placeholder title="Paramètres" />}
-          />
+          <Route path="/responsable/parametres" element={<Settings />} />
         </Route>
       </Route>
 
