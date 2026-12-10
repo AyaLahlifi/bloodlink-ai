@@ -21,7 +21,8 @@ const PRIORITIES = {
 
 /**
  * Suggestions de l'IA en attente, sur le tableau de bord du responsable (US11, maquette 3).
- * Données : GET /ai/suggestions → [{ id, type, blood_group (ou null), alert_text, proposed_actions,
+ * Données : GET /ai/suggestions?type=risque_penurie (US11 seulement : les brouillons de message US8
+ *   restent dans le formulaire de demande) → [{ id, type, blood_group (ou null), alert_text, proposed_actions,
  *   priority, status, reviewed_by, created_at, updated_at }] (en attente, les plus récentes d'abord).
  * Actions : PATCH /ai/suggestions/{id} { status: "validee" | "rejetee" } ; le responsable décide.
  * Rien n'est affiché s'il n'y a aucune suggestion (ou pendant le premier chargement).
@@ -37,7 +38,7 @@ export default function AiSuggestions() {
   useEffect(() => {
     let active = true;
 
-    getAiSuggestions()
+    getAiSuggestions({ type: "risque_penurie" })
       .then((data) => {
         if (!active) return;
         setSuggestions(Array.isArray(data) ? data : []);
