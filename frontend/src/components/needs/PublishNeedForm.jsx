@@ -1,12 +1,14 @@
 
-import { useEffect, useState } from "react";
-import { Send } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Send, Sparkles, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
+import { createAiSuggestion, updateAiSuggestion } from "../../api/aiSuggestions";
 import { errorMessage, validationErrors } from "../../api/client";
 import { countEligibleDonors, createNeed } from "../../api/needs";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
 import Input from "../ui/Input";
+import Modal from "../ui/Modal";
 import Select from "../ui/Select";
 
 // Groupes sanguins
@@ -75,6 +77,18 @@ function alertedText(count) {
   return `${count} donneurs alertés`;
 }
 
+/** Coupe un texte à `max` unités sans casser un émoji. */
+function clampText(text, max) {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+}
+
+/** Champs utilisés par l'IA : permet de signaler que le message ne correspond plus au formulaire. */
+const draftKeyOf = (form) =>
+  `${form.blood_group}|${form.quantity.trim()}|${form.urgency}|${form.city.trim()}`;
+
 export default function PublishNeedForm({ onPublished, className = "" }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [touched, setTouched] = useState({});
@@ -87,16 +101,44 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
     failed: false,
   });
 
+  // US8 : suggestion de l'IA affichée ({ id, actions, fallback, key }) ou null.
+  // Elle n'est rejetée que par le bouton « Ignorer » (aucun rejet automatique).
+  const [draft, setDraft] = useState(null);
+  const [generating, setGenerating] = useState(false);
+  const [ignoring, setIgnoring] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [confirmReplace, setConfirmReplace] = useState(false);
+
+  // Verrou commun à « Générer », « Ignorer » et « Publier ».
+  const busyRef = useRef(false);
+
   const clientErrors = validate(form);
+  const message = form.message.trim();
+  const busy = submitting || generating || ignoring;
+
+  // Suggestion affichée mais message vidé : choix explicite requis.
+  const emptyDraftMessage = draft !== null && message === "";
+
   const canSubmit =
-    Object.keys(clientErrors).length === 0 && !submitting;
+    Object.keys(clientErrors).length === 0 &&
+    !busy &&
+    !emptyDraftMessage &&
+    !confirmReplace;
+
+  // L'IA a besoin d'un groupe, d'une quantité et d'un délai valides.
+  // confirmReplace n'est volontairement pas ici : « Remplacer » doit pouvoir lancer la génération.
+  const aiFieldsValid =
+    !clientErrors.blood_group &&
+    !clientErrors.quantity &&
+    !clientErrors.urgency &&
+    !clientErrors.city;
+  const canGenerate = aiFieldsValid && draft === null && !busy;
+  const draftOutdated = draft !== null && draft.key !== draftKeyOf(form);
 
   // Comptage des donneurs éligibles
   const city = form.city.trim();
   const canCount = Boolean(form.blood_group) && city !== "";
-  const countKey = canCount
-    ? `${form.blood_group}|${city}`
-    : null;
+  const countKey = canCount ? `${form.blood_group}|${city}` : null;
 
   useEffect(() => {
     if (!countKey) return undefined;
@@ -109,7 +151,6 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
         city,
       })
         .then((data) => {
-          // La fonction retourne directement le nombre.
           if (active) {
             setEligible({
               key: countKey,
@@ -165,26 +206,143 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
     error: errorFor(field),
   });
 
-  // Publication de la demande
-  async function handleSubmit(event) {
-    event.preventDefault();
+  // US8 : confirmation si un message est déjà écrit.
+  function requestGenerate() {
+    if (!canGenerate || confirmReplace || busyRef.current) return;
 
-    if (!canSubmit) return;
+    if (message !== "") {
+      setConfirmReplace(true);
+      return;
+    }
 
-    setSubmitting(true);
-    setServerErrors({});
+    generateMessage();
+  }
+
+  // US8 : génération du message par l'IA.
+  async function generateMessage() {
+    if (!canGenerate || busyRef.current) return;
+
+    busyRef.current = true;
+    setGenerating(true);
+    setAiError("");
+
+    const key = draftKeyOf(form);
 
     try {
-      const need = await createNeed({
+      const suggestion = await createAiSuggestion({
         blood_group: form.blood_group,
         quantity: Number(form.quantity),
         urgency: form.urgency,
         ...(city ? { city } : {}),
-        ...(form.message.trim()
-          ? { message: form.message.trim() }
-          : {}),
       });
 
+      setDraft({
+        id: suggestion.id,
+        actions: Array.isArray(suggestion.proposed_actions)
+          ? suggestion.proposed_actions
+          : [],
+        fallback: suggestion.fallback === true,
+        key,
+      });
+
+      setForm((previous) => ({
+        ...previous,
+        message: clampText(suggestion.alert_text ?? "", MAX_MESSAGE),
+      }));
+
+      setServerErrors((previous) => ({
+        ...previous,
+        message: undefined,
+      }));
+    } catch (error) {
+      const code = error.response?.status;
+
+      if (code === 429) {
+        setAiError("Trop de demandes, réessayez dans une minute.");
+      } else if (code === 422) {
+        setServerErrors((previous) => ({
+          ...previous,
+          ...validationErrors(error),
+        }));
+        setAiError("Vérifiez les informations de la demande, puis réessayez.");
+      } else {
+        setAiError(errorMessage(error));
+      }
+    } finally {
+      busyRef.current = false;
+      setGenerating(false);
+    }
+  }
+
+  // Fenêtre de confirmation : « Remplacer »
+  function confirmGenerate() {
+    setConfirmReplace(false);
+    generateMessage();
+  }
+
+  // US8 : rejet explicite de la suggestion.
+  async function handleIgnore() {
+    if (draft === null || busy || busyRef.current) return;
+
+    busyRef.current = true;
+    setIgnoring(true);
+    setAiError("");
+
+    try {
+      await updateAiSuggestion(draft.id, "rejetee");
+      setDraft(null);
+      setForm((previous) => ({ ...previous, message: "" }));
+      toast.success("Suggestion ignorée.");
+    } catch (error) {
+      const code = error.response?.status;
+
+      if (code === 422 || code === 404) {
+        setDraft(null);
+        setForm((previous) => ({ ...previous, message: "" }));
+        toast.info("Cette suggestion avait déjà été traitée.");
+      } else {
+        toast.error(errorMessage(error));
+      }
+    } finally {
+      busyRef.current = false;
+      setIgnoring(false);
+    }
+  }
+
+  // Publication de la demande : POST /needs d'abord, puis PATCH « validee ».
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    if (!canSubmit || busyRef.current) return;
+
+    busyRef.current = true;
+    setSubmitting(true);
+    setServerErrors({});
+
+    const draftId = draft?.id ?? null;
+
+    try {
+      let need;
+
+      try {
+        need = await createNeed({
+          blood_group: form.blood_group,
+          quantity: Number(form.quantity),
+          urgency: form.urgency,
+          ...(city ? { city } : {}),
+          ...(message ? { message } : {}),
+        });
+      } catch (error) {
+        const fieldErrors = validationErrors(error);
+        setServerErrors(fieldErrors);
+
+        if (Object.keys(fieldErrors).length === 0) {
+          toast.error(errorMessage(error));
+        }
+        return;
+      }
+
+      // Demande publiée : vider le formulaire avant le PATCH pour éviter tout doublon.
       toast.success(
         `Demande publiée — ${alertedText(need.notified_count)}`
       );
@@ -192,16 +350,40 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
       setForm({ ...EMPTY_FORM });
       setTouched({});
       setEligible({ key: null, count: null, failed: false });
+      setDraft(null);
+      setAiError("");
 
-      onPublished?.(need);
-    } catch (error) {
-      const fieldErrors = validationErrors(error);
-      setServerErrors(fieldErrors);
+      // Une erreur du callback ne doit jamais bloquer la validation de la suggestion.
+      try {
+        const result = onPublished?.(need);
 
-      if (Object.keys(fieldErrors).length === 0) {
-        toast.error(errorMessage(error));
+        // Callback asynchrone : intercepter aussi son éventuel rejet.
+        if (result && typeof result.then === "function") {
+          result.catch((callbackError) => {
+            console.error("onPublished a échoué :", callbackError);
+          });
+        }
+      } catch (callbackError) {
+        console.error("onPublished a échoué :", callbackError);
+      }
+
+      // US8 : validation de la suggestion avec le texte publié.
+      // Aucun nouvel essai du POST /needs en cas d'échec.
+      if (draftId !== null) {
+        try {
+          await updateAiSuggestion(draftId, "validee", message);
+        } catch (error) {
+          const code = error.response?.status;
+
+          if (code !== 422 && code !== 404) {
+            toast.warning(
+              "La demande est publiée, mais la suggestion IA n'a pas pu être marquée comme validée."
+            );
+          }
+        }
       }
     } finally {
+      busyRef.current = false;
       setSubmitting(false);
     }
   }
@@ -219,8 +401,7 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
       const n = eligible.count;
 
       if (n === 0) {
-        eligibleText =
-          "Aucun donneur éligible ne sera alerté.";
+        eligibleText = "Aucun donneur éligible ne sera alerté.";
       } else {
         eligibleText = `${n} donneur${n > 1 ? "s" : ""} éligible${n > 1 ? "s" : ""} ${n > 1 ? "seront alertés" : "sera alerté"}.`;
       }
@@ -229,121 +410,244 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
 
   const messageError = errorFor("message");
 
+  // Indication sous le bouton IA
+  let aiHint = null;
+  if (draft !== null) {
+    aiHint = "Ignorez d'abord la suggestion actuelle pour en générer une nouvelle.";
+  } else if (!aiFieldsValid) {
+    aiHint = "Choisissez un groupe et une quantité valides pour utiliser l'assistant IA.";
+  }
+
   return (
-    <Card
-      as="form"
-      onSubmit={handleSubmit}
-      noValidate
-      className={` space-y-5 ${className}`}
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-ink-900">
-            Publier une demande
-          </h2>
-          <p className="mt-1 text-sm text-ink-500">
-            Mobilisez les donneurs proches de votre centre.
-          </p>
+    <>
+      <Card
+        as="form"
+        onSubmit={handleSubmit}
+        noValidate
+        className={` space-y-5 ${className}`}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-bold text-ink-900">
+              Publier une demande
+            </h2>
+            <p className="mt-1 text-sm text-ink-500">
+              Mobilisez les donneurs proches de votre centre.
+            </p>
+          </div>
+
+          <Send
+            aria-hidden="true"
+            className="size-5 shrink-0 text-blood-600"
+          />
         </div>
 
-        <Send
-          aria-hidden="true"
-          className="size-5 shrink-0 text-blood-600"
-        />
-      </div>
+        <div className="grid grid-cols-2 gap-4">
+          <Select
+            label="Groupe"
+            placeholder="Choisir"
+            options={BLOOD_GROUPS}
+            {...fieldProps("blood_group")}
+          />
 
-      <div className="grid grid-cols-2 gap-4">
+          <Input
+            label="Quantité (poches)"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_QUANTITY}
+            step={1}
+            {...fieldProps("quantity")}
+          />
+        </div>
+
         <Select
-          label="Groupe"
-          placeholder="Choisir"
-          options={BLOOD_GROUPS}
-          {...fieldProps("blood_group")}
+          label="Délai"
+          options={URGENCY_OPTIONS}
+          {...fieldProps("urgency")}
         />
 
         <Input
-          label="Quantité (poches)"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={MAX_QUANTITY}
-          step={1}
-          {...fieldProps("quantity")}
+          label="Lieu"
+          autoComplete="address-level2"
+          {...fieldProps("city")}
         />
-      </div>
 
-      <Select
-        label="Délai"
-        options={URGENCY_OPTIONS}
-        {...fieldProps("urgency")}
-      />
-
-      <Input
-        label="Lieu"
-        autoComplete="address-level2"
-        {...fieldProps("city")}
-      />
-
-      {/* Champ message */}
-      <div>
-        <div className="mb-1 flex items-baseline justify-between gap-2">
-          <label
-            htmlFor="need-message"
-            className="text-sm font-semibold text-ink-900"
+        {/* US8 : assistant IA */}
+        <div className="space-y-2">
+          <Button
+            variant="secondary"
+            icon={Sparkles}
+            onClick={requestGenerate}
+            disabled={!canGenerate}
+            aria-busy={generating}
+            className="w-full"
           >
-            Message aux donneurs
-          </label>
+            {generating
+              ? "Génération du message…"
+              : "Générer un message avec l'IA"}
+          </Button>
 
-          <span className="text-xs text-ink-500">
-            {form.message.length}/{MAX_MESSAGE}
-          </span>
+          {aiHint && <p className="text-xs text-ink-500">{aiHint}</p>}
+
+          {aiError && (
+            <p role="alert" className="text-sm text-blood-600">
+              {aiError}
+            </p>
+          )}
         </div>
 
-        <textarea
-          id="need-message"
-          rows={4}
-          maxLength={MAX_MESSAGE}
-          value={form.message}
-          onChange={update("message")}
-          onBlur={() =>
-            setTouched((previous) => ({
-              ...previous,
-              message: true,
-            }))
-          }
-          aria-invalid={Boolean(messageError)}
-          aria-describedby={
-            messageError ? "need-message-error" : undefined
-          }
-          placeholder="Facultatif — ex. « Urgent : le centre recherche 5 poches O− sous 24 h. »"
-          className={`w-full resize-y rounded-lg border bg-white px-3 py-2.5 text-sm text-ink-900 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-blood-600 ${
-            messageError ? "border-blood-600" : "border-line"
-          }`}
-        />
+        {/* Champ message */}
+        <div>
+          <div className="mb-1 flex items-baseline justify-between gap-2">
+            <label
+              htmlFor="need-message"
+              className="text-sm font-semibold text-ink-900"
+            >
+              Message aux donneurs
+            </label>
 
-        {messageError && (
-          <p
-            id="need-message-error"
-            className="mt-1 text-sm text-blood-600"
-          >
-            {messageError}
-          </p>
+            <span className="text-xs text-ink-500">
+              {form.message.length}/{MAX_MESSAGE}
+            </span>
+          </div>
+
+          <textarea
+            id="need-message"
+            rows={4}
+            maxLength={MAX_MESSAGE}
+            value={form.message}
+            onChange={update("message")}
+            onBlur={() =>
+              setTouched((previous) => ({
+                ...previous,
+                message: true,
+              }))
+            }
+            aria-invalid={Boolean(messageError)}
+            aria-describedby={
+              messageError ? "need-message-error" : undefined
+            }
+            placeholder="Facultatif — ex. « Urgent : le centre recherche 5 poches O− sous 24 h. »"
+            className={`w-full resize-y rounded-lg border bg-white px-3 py-2.5 text-sm text-ink-900 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-blood-600 ${
+              messageError ? "border-blood-600" : "border-line"
+            }`}
+          />
+
+          {messageError && (
+            <p
+              id="need-message-error"
+              className="mt-1 text-sm text-blood-600"
+            >
+              {messageError}
+            </p>
+          )}
+        </div>
+
+        {/* US8 : suggestion de l'IA affichée */}
+        {draft && (
+          <div className="space-y-3 rounded-lg border border-line bg-warn-50 px-3 py-3">
+            <div className="flex items-start justify-between gap-2">
+              <p className="flex items-center gap-2 text-sm font-semibold text-warn-700">
+                <Sparkles aria-hidden="true" className="size-4 shrink-0" />
+                {draft.fallback
+                  ? "Message type (assistant IA indisponible)"
+                  : "Message proposé par l'IA : relisez-le et modifiez-le si besoin."}
+              </p>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={X}
+                onClick={handleIgnore}
+                disabled={busy}
+                aria-busy={ignoring}
+              >
+                {ignoring ? "Rejet…" : "Ignorer"}
+              </Button>
+            </div>
+
+            {draftOutdated && (
+              <p
+                aria-live="polite"
+                className="flex items-start gap-2 rounded-lg border border-warn-700 bg-white px-3 py-2 text-sm font-semibold text-warn-700"
+              >
+                <TriangleAlert
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0"
+                />
+                Ce message ne correspond plus aux informations actuelles de la demande (groupe,
+                quantité, délai ou lieu). Corrigez-le, ou cliquez sur « Ignorer » puis générez un
+                nouveau message.
+              </p>
+            )}
+
+            {emptyDraftMessage && (
+              <p className="text-sm font-semibold text-blood-600">
+                Le message est vide : rédigez un message ou cliquez sur « Ignorer » pour publier
+                sans message IA.
+              </p>
+            )}
+
+            {draft.actions.length > 0 && (
+              <div>
+                <p className="text-xs font-semibold text-ink-900">Actions proposées</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-ink-900">
+                  {draft.actions.map((action, index) => (
+                    <li key={`${index}-${action}`}>{action}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <p className="text-xs text-ink-500">
+              À la publication, le texte du champ « Message aux donneurs » est enregistré comme
+              suggestion validée.
+            </p>
+          </div>
         )}
-      </div>
 
-      <p
-        role="status"
-        className="rounded-lg bg-blood-50 px-3 py-2 text-sm font-medium text-blood-800"
-      >
-        {eligibleText}
-      </p>
+        <p
+          role="status"
+          className="rounded-lg bg-blood-50 px-3 py-2 text-sm font-medium text-blood-800"
+        >
+          {eligibleText}
+        </p>
 
-      <Button
-        type="submit"
-        disabled={!canSubmit}
-        className="w-full"
+        <Button
+          type="submit"
+          disabled={!canSubmit}
+          aria-busy={submitting}
+          className="w-full"
+        >
+          {submitting ? "Publication…" : "Publier"}
+        </Button>
+      </Card>
+
+      {/* D3 : confirmation avant de remplacer un message déjà écrit */}
+      <Modal
+        open={confirmReplace}
+        onClose={() => setConfirmReplace(false)}
+        title="Remplacer le message ?"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmReplace(false)}
+            >
+              Annuler
+            </Button>
+            <Button icon={Sparkles} onClick={confirmGenerate}>
+              Remplacer
+            </Button>
+          </>
+        }
       >
-        {submitting ? "Publication…" : "Publier"}
-      </Button>
-    </Card>
+        <p className="text-sm text-ink-500">
+          Le champ « Message aux donneurs » contient déjà un texte. Le message généré par l'IA le
+          remplacera.
+        </p>
+      </Modal>
+    </>
   );
 }

@@ -4,12 +4,22 @@ import client from "./client";
 // Le responsable garde la décision finale : il valide ou rejette chaque suggestion.
 
 /**
- * Suggestions « en_attente » (statut par défaut côté Laravel), les plus récentes d'abord.
- * → [{ id, type: "risque_penurie" | "message_alerte", blood_group (ou null), alert_text,
- *      proposed_actions: [texte], priority, status, reviewed_by, created_at, updated_at }]
+ * filters : { status?: "en_attente" | "validee" | "rejetee", type?: "risque_penurie" | "message_alerte" }
+ * Sans status : « en_attente » (défaut côté Laravel). Les plus récentes d'abord.
+ * → [{ id, type, blood_group (ou null), alert_text, proposed_actions: [texte], priority, status,
+ *      reviewed_by, created_at, updated_at }]
  */
-export const getAiSuggestions = () =>
-  client.get("/ai/suggestions").then((response) => response.data);
+export const getAiSuggestions = (filters = {}) =>
+  client.get("/ai/suggestions", { params: filters }).then((response) => response.data);
+
+/**
+ * US8 : brouillon de message d'alerte. data : { blood_group, quantity, urgency, city? }
+ * (sans city : ville du centre). → 201 { id, type: "message_alerte", blood_group, alert_text (≤ 500),
+ * proposed_actions, priority, status: "en_attente", …, fallback } — fallback : true si texte modèle.
+ * 429 au-delà de 10 appels par minute.
+ */
+export const createAiSuggestion = (data) =>
+  client.post("/ai/suggestions", data).then((response) => response.data);
 
 /**
  * status : "validee" | "rejetee" ; alertText (facultatif) : texte corrigé par le responsable.
