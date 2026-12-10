@@ -28,6 +28,9 @@ export default function Footer() {
             <Link to={NEEDS_LINK} className={`text-white hover:underline ${FOCUS}`}>
               Besoins
             </Link>
+            <Link to="/campagnes" className={`text-white hover:underline ${FOCUS}`}>
+              Campagnes
+            </Link>
             <Link to="/a-propos" className={`text-white hover:underline ${FOCUS}`}>
               À propos
             </Link>
