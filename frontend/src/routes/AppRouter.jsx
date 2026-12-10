@@ -1,4 +1,3 @@
-
 import { Route, Routes } from "react-router-dom";
 
 import AdminLayout from "../layouts/AdminLayout";
@@ -26,6 +25,7 @@ import Settings from "../pages/manager/Settings";
 import Stocks from "../pages/manager/Stocks";
 
 import Placeholder from "../pages/Placeholder";
+import About from "../pages/public/About";
 import Home from "../pages/public/Home";
 import Login from "../pages/public/Login";
 import Register from "../pages/public/Register";
@@ -42,6 +42,7 @@ export default function AppRouter() {
       {/* Pages publiques : barre de navigation + pied de page */}
       <Route element={<PublicLayout />}>
         <Route path="/" element={<Home />} />
+        <Route path="/a-propos" element={<About />} />
 
         {/* Visiteurs seulement */}
         <Route element={<GuestRoute />}>
