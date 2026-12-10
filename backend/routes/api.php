@@ -20,6 +20,8 @@ use App\Http\Controllers\Api\ForecastController;
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 Route::get('/needs', [NeedController::class, 'index']);
+// Liste des villes du Maroc pour l'inscription et le profil                    // ← NOUVEAU
+Route::get('/cities', fn () => response()->json(config('bloodlink.cities')));   // ← NOUVEAU
 
 // Routes réservées aux utilisateurs connectés (jeton Sanctum)
 Route::middleware('auth:sanctum')->group(function () {

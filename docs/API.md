@@ -7,10 +7,11 @@ Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `dev
 
 | Statut | Méthode | Route | Rôle | Corps → Réponse |
 | ------ | ------- | ----- | ---- | --------------- |
-| ✅ | POST | `/register` | public | `{name, email, password, password_confirmation, phone, city, blood_group, sex, birth_date}` → `{token, user}` |
-| ✅ | POST | `/login` | public | `{email, password}` → `{token, user}` |
+| ✅ | POST | `/register` | public | `{name, email, password, password_confirmation, phone, city, blood_group, sex, birth_date}` → `{token, user}`. Règles : `password` 8 à 64 caractères avec minuscule, majuscule, chiffre et symbole (+ `password_confirmation` identique) ; `email` au format `nom@domaine.ext`, enregistré en minuscules ; `phone` marocain (05/06/07 + 8 chiffres, `+212` et espaces acceptés), renvoyé au format `06XXXXXXXX` ; `city` dans la liste `GET /cities` ; `name` : lettres, espaces, `'` et `-`. Messages d'erreur en français dans `errors` |
+| ✅ | POST | `/login` | public | `{email, password}` → `{token, user}`. E-mail insensible aux majuscules. Limité à 10 essais par minute |
+| ✅ | GET | `/cities` | public | → `["Agadir", "Al Hoceïma", …]` : villes du Maroc acceptées à l'inscription et dans le profil |
 | ✅ | GET | `/me` | connecté | → `user` (avec `donor_profile` si donneur) |
-| ✅ | PUT | `/me` | connecté | `{name?, phone?, city?, blood_group?, sex?, birth_date?, availability?, alerts_enabled?}` → `user` |
+| ✅ | PUT | `/me` | connecté | `{name?, phone?, city?, blood_group?, sex?, birth_date?, availability?, alerts_enabled?}` → `user`. Mêmes règles que `/register` pour `name`, `phone` et `city` |
 | ✅ | POST | `/logout` | connecté | → 204 |
 
 ## Besoins et stocks
