@@ -39,6 +39,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/forecasts/refresh', [ForecastController::class, 'refresh']);
         Route::get('/ai/suggestions', [AiSuggestionController::class, 'index']);
         Route::patch('/ai/suggestions/{aiSuggestion}', [AiSuggestionController::class, 'update']);
+        // 10 générations par minute et par compte : protège le quota gratuit de l'API
+        Route::post('/ai/suggestions', [AiSuggestionController::class, 'store'])->middleware('throttle:10,1');
     });
     
     // Responsable et personnel médical : rendez-vous de LEUR centre
