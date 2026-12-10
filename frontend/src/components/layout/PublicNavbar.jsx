@@ -11,8 +11,8 @@ const FOCUS =
 // « Besoins » mène à la section des besoins de l'accueil (décision D5, section créée à la tâche 3)
 const NEEDS_LINK = { pathname: "/", hash: "#besoins" };
 
-// « À propos » : page publique /a-propos (rouge et gras quand elle est ouverte)
-const aboutLinkClass = ({ isActive }) =>
+// Pages publiques « Campagnes » et « À propos » : rouge et gras quand la page est ouverte
+const pageLinkClass = ({ isActive }) =>
   `${FOCUS} ${isActive ? "font-semibold text-blood-600" : ""}`;
 
 /**
@@ -59,8 +59,10 @@ export default function PublicNavbar() {
           <Link to={NEEDS_LINK} className={FOCUS}>
             Besoins
           </Link>
-          <span>Campagnes</span>
-          <NavLink to="/a-propos" className={aboutLinkClass}>
+          <NavLink to="/campagnes" className={pageLinkClass}>
+            Campagnes
+          </NavLink>
+          <NavLink to="/a-propos" className={pageLinkClass}>
             À propos
           </NavLink>
         </nav>
@@ -94,11 +96,17 @@ export default function PublicNavbar() {
             <Link to={NEEDS_LINK} onClick={closeMenu} className={`py-3 ${FOCUS}`}>
               Besoins
             </Link>
-            <span className="py-3">Campagnes</span>
+            <NavLink
+              to="/campagnes"
+              onClick={closeMenu}
+              className={(state) => `py-3 ${pageLinkClass(state)}`}
+            >
+              Campagnes
+            </NavLink>
             <NavLink
               to="/a-propos"
               onClick={closeMenu}
-              className={(state) => `py-3 ${aboutLinkClass(state)}`}
+              className={(state) => `py-3 ${pageLinkClass(state)}`}
             >
               À propos
             </NavLink>
