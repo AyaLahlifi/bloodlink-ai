@@ -4,9 +4,6 @@ import { Link } from "react-router-dom";
 const FOCUS =
   "rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
-// « Besoins » mène à la section des besoins de l'accueil (comme la barre de navigation)
-const NEEDS_LINK = { pathname: "/", hash: "#besoins" };
-
 /**
  * Pied de page des pages publiques (maquette 1, bas de page).
  * Desktop : nom et mention à gauche, liens et slogan à droite.
@@ -25,7 +22,7 @@ export default function Footer() {
 
         <div className="flex flex-col gap-2 lg:items-end">
           <nav aria-label="Liens du pied de page" className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
-            <Link to={NEEDS_LINK} className={`text-white hover:underline ${FOCUS}`}>
+            <Link to="/besoins" className={`text-white hover:underline ${FOCUS}`}>
               Besoins
             </Link>
             <Link to="/campagnes" className={`text-white hover:underline ${FOCUS}`}>

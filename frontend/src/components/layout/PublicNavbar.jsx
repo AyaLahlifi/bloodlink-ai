@@ -8,10 +8,7 @@ import Button from "../ui/Button";
 const FOCUS =
   "rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blood-600";
 
-// « Besoins » mène à la section des besoins de l'accueil (décision D5, section créée à la tâche 3)
-const NEEDS_LINK = { pathname: "/", hash: "#besoins" };
-
-// Pages publiques « Campagnes » et « À propos » : rouge et gras quand la page est ouverte
+// Pages publiques « Besoins », « Campagnes » et « À propos » : rouge et gras quand la page est ouverte
 const pageLinkClass = ({ isActive }) =>
   `${FOCUS} ${isActive ? "font-semibold text-blood-600" : ""}`;
 
@@ -56,9 +53,9 @@ export default function PublicNavbar() {
           aria-label="Navigation principale"
           className="hidden items-center gap-8 text-sm text-ink-900 lg:flex"
         >
-          <Link to={NEEDS_LINK} className={FOCUS}>
+          <NavLink to="/besoins" className={pageLinkClass}>
             Besoins
-          </Link>
+          </NavLink>
           <NavLink to="/campagnes" className={pageLinkClass}>
             Campagnes
           </NavLink>
@@ -93,9 +90,13 @@ export default function PublicNavbar() {
       {menuOpen && (
         <div id="menu-mobile" className="border-t border-line bg-white px-5 py-4 lg:hidden">
           <nav aria-label="Navigation principale" className="flex flex-col text-sm text-ink-900">
-            <Link to={NEEDS_LINK} onClick={closeMenu} className={`py-3 ${FOCUS}`}>
+            <NavLink
+              to="/besoins"
+              onClick={closeMenu}
+              className={(state) => `py-3 ${pageLinkClass(state)}`}
+            >
               Besoins
-            </Link>
+            </NavLink>
             <NavLink
               to="/campagnes"
               onClick={closeMenu}

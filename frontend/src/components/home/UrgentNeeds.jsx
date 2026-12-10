@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowRight, Inbox, WifiOff } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getNeeds } from "../../api/needs";
 import { useAuth } from "../../context/auth";
 import { ROLES } from "../../lib/roles";
@@ -75,7 +75,8 @@ export default function UrgentNeeds() {
       aria-labelledby="besoins-titre"
       className="scroll-mt-6 px-5 pb-9 lg:px-18"
     >
-      <div className="flex items-center justify-between gap-4">
+      {/* Petit écran : le lien passe sous le titre ; à partir de sm : sur la même ligne */}
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div>
           <h2
             id="besoins-titre"
@@ -93,10 +94,14 @@ export default function UrgentNeeds() {
           </p>
         </div>
 
-        <span className="hidden shrink-0 items-center gap-2 text-[13px] font-semibold text-blood-600 lg:inline-flex">
+        {/* Lien vers la page de tous les besoins (/besoins), sur mobile et sur ordinateur */}
+        <Link
+          to="/besoins"
+          className="inline-flex shrink-0 items-center gap-2 rounded-lg text-[13px] font-semibold text-blood-600 hover:text-blood-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blood-600"
+        >
           Tous les besoins
           <ArrowRight size={16} aria-hidden="true" />
-        </span>
+        </Link>
       </div>
 
       <div className="mt-4">
