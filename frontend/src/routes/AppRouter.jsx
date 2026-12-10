@@ -30,6 +30,7 @@ import About from "../pages/public/About";
 import Campaigns from "../pages/public/Campaigns";
 import Home from "../pages/public/Home";
 import Login from "../pages/public/Login";
+import Needs from "../pages/public/Needs";
 import Register from "../pages/public/Register";
 
 import ProtectedRoute, { GuestRoute } from "./ProtectedRoute";
@@ -46,6 +47,7 @@ export default function AppRouter() {
         <Route path="/" element={<Home />} />
         <Route path="/a-propos" element={<About />} />
         <Route path="/campagnes" element={<Campaigns />} />
+        <Route path="/besoins" element={<Needs />} />
 
         {/* Visiteurs seulement */}
         <Route element={<GuestRoute />}>
