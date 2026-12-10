@@ -37,16 +37,16 @@ Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `dev
 | ✅ | POST | `/appointments` | donneur | `{slot_id, blood_request_id?}` → 201 + RDV `{id, status, reserved_at, can_cancel, slot, blood_request}`. 422 sur `slot_id` si passé, complet, non éligible (« Prochain don possible le jj/mm/aaaa ») ou RDV déjà à venir ; 422 sur `blood_request_id` si demande close |
 | ✅ | PATCH | `/appointments/{id}/cancel` | donneur | → RDV avec `status: "annule"`. 404 si ce n'est pas le sien, 422 s'il est passé ou déjà annulé |
 | ✅ | GET | `/my/appointments` | donneur | → `[RDV]` du plus récent au plus ancien. Le front sépare « à venir » / « passés » avec `slot.starts_at` et affiche « Annuler » si `can_cancel`. Statuts : `en_attente`, `confirme`, `annule`, `honore` |
-| ⏳ | GET | `/my/donations` | donneur | → historique des dons |
+| ✅ | GET | `/my/donations` | donneur | US10 : → `[{id, blood_group, volume_ml, status: "valide", donated_at: "AAAA-MM-JJ", appointment_id, center: {id, name, city}}]` du plus récent au plus ancien. Le nombre de dons = la longueur de la liste |
 
 ## Responsable : tableau de bord et IA
 
 | Statut | Méthode | Route | Rôle | Corps → Réponse |
 | ------ | ------- | ----- | ---- | --------------- |
 | ✅ | GET | `/dashboard?blood_group=` | responsable | → `{stats:{total_stock, open_requests, today_appointments, alerts}, stocks_by_group:[stock], demand_series:{blood_group, history:[{date, quantity}], forecast:[{date, predicted}]}, today_appointments:[RDV centre]}`. `blood_group` par défaut `O+` ; `history` = 5 derniers jours ; `forecast` = 3 prochains jours (vide tant que `forecasts:generate` n'a pas tourné) ; `today_appointments` sans les annulés |
-| ✅ | GET | `/appointments?date=` | responsable, personnel | → RDV du centre ce jour-là (défaut : aujourd'hui), triés par heure : `[{id, status, starts_at, ends_at, donor:{id, name, phone, blood_group}, blood_request:{id, blood_group, urgency} \| null}]`. Annulés inclus |
+| ✅ | GET | `/appointments?date=` | responsable, personnel | → RDV du centre ce jour-là (défaut : aujourd'hui), triés par heure : `[{id, status, starts_at, ends_at, donor:{id, name, phone, blood_group}, blood_request:{id, blood_group, urgency} \| null, can_record_donation}]`. Annulés inclus. `can_record_donation` vaut `true` le jour du RDV (ou après) s'il n'est ni annulé ni honoré : le front affiche alors le bouton « Enregistrer le don » (`POST /donations`) |
 | ✅ | PATCH | `/appointments/{id}` | responsable, personnel | `{status: "confirme" \| "annule"}` → RDV centre. Notifie le donneur. 422 si transition impossible ou RDV passé ; 404 si autre centre |
-| ⏳ | POST | `/donations` | personnel | `{appointment_id, volume_ml}` → don |
+| ✅ | POST | `/donations` | responsable, personnel | US10 : `{appointment_id, volume_ml?}` (100 à 500, défaut 450) → 201 + `{donation, stock: {id, blood_group, quantity, threshold, level}}`. Le RDV passe à `honore` et le stock du groupe du donneur gagne 1 poche. 422 (`errors.appointment_id`) si le RDV est annulé, déjà honoré, d'un jour futur, ou si le donneur n'est pas encore éligible (le message donne la date possible). 404 si le RDV est d'un autre centre |
 | ✅ | GET | `/forecasts?blood_group=` | responsable | → `{blood_group, generated_at, history:[{date, quantity}], forecast:[{date, predicted}], stock:{quantity, threshold, level} \| null}`. `blood_group` par défaut `O+` ; `history` = 30 derniers jours ; `forecast` = 3 prochains jours (vide tant que `forecasts:generate` n'a pas tourné) |
 | ✅ | POST | `/forecasts/refresh` | responsable | Recalcule les prévisions du centre → `{source: "timesfm" \| "moyenne_mobile", generated_at, risks: ["O+", ...]}` |
 | ✅ | GET | `/ai/suggestions?status=&type=` | responsable | → `[{id, type, blood_group, alert_text, proposed_actions[], priority, status, reviewed_by, created_at, updated_at}]`. Par défaut `status=en_attente` ; type `risque_penurie` (US11) ou `message_alerte` (US8) |
