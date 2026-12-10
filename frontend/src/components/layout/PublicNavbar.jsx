@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import logo from "../../assets/logo.png";
 import Button from "../ui/Button";
@@ -10,6 +10,10 @@ const FOCUS =
 
 // « Besoins » mène à la section des besoins de l'accueil (décision D5, section créée à la tâche 3)
 const NEEDS_LINK = { pathname: "/", hash: "#besoins" };
+
+// « À propos » : page publique /a-propos (rouge et gras quand elle est ouverte)
+const aboutLinkClass = ({ isActive }) =>
+  `${FOCUS} ${isActive ? "font-semibold text-blood-600" : ""}`;
 
 /**
  * Barre de navigation des pages publiques (maquettes 1 et 2).
@@ -56,7 +60,9 @@ export default function PublicNavbar() {
             Besoins
           </Link>
           <span>Campagnes</span>
-          <span>À propos</span>
+          <NavLink to="/a-propos" className={aboutLinkClass}>
+            À propos
+          </NavLink>
         </nav>
 
         {/* Desktop : connexion et inscription */}
@@ -89,7 +95,13 @@ export default function PublicNavbar() {
               Besoins
             </Link>
             <span className="py-3">Campagnes</span>
-            <span className="py-3">À propos</span>
+            <NavLink
+              to="/a-propos"
+              onClick={closeMenu}
+              className={(state) => `py-3 ${aboutLinkClass(state)}`}
+            >
+              À propos
+            </NavLink>
           </nav>
 
           <div className="mt-3 flex flex-col gap-3 border-t border-line pt-4">
