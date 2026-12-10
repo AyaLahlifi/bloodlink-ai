@@ -48,8 +48,8 @@ Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `dev
 | ⏳ | POST | `/donations` | personnel | `{appointment_id, volume_ml}` → don |
 | ✅ | GET | `/forecasts?blood_group=` | responsable | → `{blood_group, generated_at, history:[{date, quantity}], forecast:[{date, predicted}], stock:{quantity, threshold, level} \| null}`. `blood_group` par défaut `O+` ; `history` = 30 derniers jours ; `forecast` = 3 prochains jours (vide tant que `forecasts:generate` n'a pas tourné) |
 | ✅ | POST | `/forecasts/refresh` | responsable | Recalcule les prévisions du centre → `{source: "timesfm" \| "moyenne_mobile", generated_at, risks: ["O+", ...]}` |
-| ✅ | GET | `/ai/suggestions?status=` | responsable | → `[{id, type, blood_group, alert_text, proposed_actions[], priority, status, reviewed_by, created_at, updated_at}]`. Par défaut `status=en_attente` ; type `risque_penurie` (US11) ou `message_alerte` (US8) |
-| ⏳ | POST | `/ai/suggestions` | responsable | `{blood_group, quantity, urgency, city}` → `{id, alert_text, proposed_actions[], fallback: bool}` (US8) |
+| ✅ | GET | `/ai/suggestions?status=&type=` | responsable | → `[{id, type, blood_group, alert_text, proposed_actions[], priority, status, reviewed_by, created_at, updated_at}]`. Par défaut `status=en_attente` ; type `risque_penurie` (US11) ou `message_alerte` (US8) |
+| ✅ | POST | `/ai/suggestions` | responsable | `{blood_group, quantity, urgency, city}` → `{id, alert_text, proposed_actions[], fallback: bool}` (US8) |
 | ✅ | PATCH | `/ai/suggestions/{id}` | responsable | `{status: "validee" \| "rejetee", alert_text?}` → suggestion. 422 si déjà traitée, 404 si autre centre |
 
 ## Admin
