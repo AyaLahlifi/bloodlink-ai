@@ -127,6 +127,16 @@ class DatabaseSeeder extends Seeder
             $this->daySlots($casablanca, now()->addDays($days), $campaign, 10);
         }
 
+                // --- Une campagne EN COURS à Rabat (badge « En cours » sur la page /campagnes) ---
+        Campaign::create([
+            'center_id' => $rabat->id,
+            'title' => 'Semaine du don au centre-ville',
+            'location' => 'Place Bab El Had, Rabat',
+            'starts_on' => now()->subDay()->toDateString(),
+            'ends_on' => now()->addDays(2)->toDateString(),
+        ]);
+
+
         // --- Rendez-vous du jour (tableau de bord) ---
         Appointment::create([
             'user_id' => $amine->id,
