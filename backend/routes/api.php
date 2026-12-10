@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\CenterAppointmentController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\AiSuggestionController;
 use App\Http\Controllers\Api\ForecastController;
+use App\Http\Controllers\Api\DonationController;
 // Toutes ces routes sont préfixées par /api (voir docs/API.md).
 
 // Routes publiques
@@ -49,6 +50,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:responsable,personnel_medical')->group(function () {
         Route::get('/appointments', [CenterAppointmentController::class, 'index']);
         Route::patch('/appointments/{appointment}', [CenterAppointmentController::class, 'update']);
+        // US10 : le don fait pendant le RDV → RDV « honore » + une poche dans le stock
+        Route::post('/donations', [DonationController::class, 'store']);
     });
     // Donneur
     Route::middleware('role:donneur')->group(function () {
@@ -58,6 +61,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/my/notifications/{notification}/read', [NotificationController::class, 'markAsRead']);
         Route::get('/slots', [SlotController::class, 'index']);
         Route::get('/my/appointments', [AppointmentController::class, 'mine']);
+        Route::get('/my/donations', [DonationController::class, 'mine']);
         Route::post('/appointments', [AppointmentController::class, 'store']);
         Route::patch('/appointments/{appointment}/cancel', [AppointmentController::class, 'cancel']); 
     });
