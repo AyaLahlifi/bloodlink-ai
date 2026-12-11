@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import {
   BadgeCheck,
@@ -16,22 +17,25 @@ import { motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 import { updateMe } from "../../api/auth";
 import { errorMessage, validationErrors } from "../../api/client";
+import {
+  compactPhone,
+  isValidMoroccanPhone,
+  nameError,
+} from "../../lib/accountValidation";
+import { useCities, cityOptions } from "../../hooks/useCities";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
 import Input from "../../components/ui/Input";
 import Select from "../../components/ui/Select";
 import { useAuth } from "../../context/auth";
-import { formatTime } from "../../lib/format";
 import { ROLE_LABELS } from "../../lib/roles";
 
-// D64 : recopié de Register.jsx (non exporté là-bas). BLOOD_GROUPS n'est pas utile ici (D63).
 const SEX_OPTIONS = [
   { value: "F", label: "Femme" },
   { value: "M", label: "Homme" },
 ];
 
-// Informations comptées dans la barre de complétion (valeurs ENREGISTRÉES, renvoyées par Laravel)
 const COMPLETION_FIELDS = [
   { label: "nom", get: (user) => user.name },
   { label: "téléphone", get: (user) => user.phone },
@@ -42,14 +46,12 @@ const COMPLETION_FIELDS = [
   { label: "disponibilités", get: (user) => user.donor_profile?.availability },
 ];
 
-// Date du jour au format AAAA-MM-JJ, dans le fuseau de l'utilisateur
 function todayIso() {
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   return now.toISOString().slice(0, 10);
 }
 
-/** « Amine El Mansouri » → « AM ». */
 function initialsOf(name = "") {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return "?";
@@ -57,65 +59,93 @@ function initialsOf(name = "") {
   return `${words[0][0]}${last}`.toUpperCase();
 }
 
-/** Valeurs du formulaire à partir du compte renvoyé par Laravel (/me ou PUT /me). */
 function formFromUser(user) {
   const profile = user?.donor_profile;
+
   return {
     name: user?.name ?? "",
     phone: user?.phone ?? "",
     city: user?.city ?? "",
     sex: profile?.sex ?? "",
-    birth_date: profile?.birth_date ?? "", // « AAAA-MM-JJ » gardé tel quel (aucun fuseau)
+    birth_date: profile?.birth_date ?? "",
     availability: profile?.availability ?? "",
     alerts_enabled: Boolean(profile?.alerts_enabled),
   };
 }
 
-/**
- * Règles de ProfileController, vérifiées dans le navigateur.
- * name, phone, city : Laravel refuse une valeur vide (string non nullable) → obligatoires ici.
- * availability : facultative (nullable).
- */
-function validate(form) {
+function validate(form, changes) {
   const errors = {};
 
-  if (!form.name.trim()) errors.name = "Le nom complet est obligatoire.";
-  else if (form.name.trim().length > 255) errors.name = "255 caractères maximum.";
+  if ("name" in changes) {
+    const error = nameError(form.name);
+    if (error) errors.name = error;
+  }
 
-  if (!form.phone.trim()) errors.phone = "Le téléphone est obligatoire.";
-  else if (form.phone.trim().length > 20) errors.phone = "20 caractères maximum.";
+  if ("phone" in changes) {
+    if (!form.phone.trim()) {
+      errors.phone = "Le téléphone est obligatoire.";
+    } else if (!isValidMoroccanPhone(form.phone)) {
+      errors.phone = "Numéro marocain invalide (05, 06 ou 07).";
+    }
+  }
 
-  if (!form.city.trim()) errors.city = "La ville est obligatoire.";
-  else if (form.city.trim().length > 100) errors.city = "100 caractères maximum.";
+  if ("city" in changes) {
+    if (!form.city.trim()) {
+      errors.city = "La ville est obligatoire.";
+    } else if (form.city.trim().length > 100) {
+      errors.city = "100 caractères maximum.";
+    }
+  }
 
-  if (!form.sex) errors.sex = "Indiquez votre sexe.";
+  if ("sex" in changes && !form.sex) {
+    errors.sex = "Indiquez votre sexe.";
+  }
 
-  if (!form.birth_date) errors.birth_date = "La date de naissance est obligatoire.";
-  else if (form.birth_date >= todayIso()) errors.birth_date = "La date doit être dans le passé.";
+  if ("birth_date" in changes) {
+    if (!form.birth_date) {
+      errors.birth_date = "La date de naissance est obligatoire.";
+    } else if (form.birth_date >= todayIso()) {
+      errors.birth_date = "La date doit être dans le passé.";
+    }
+  }
 
-  if (form.availability.trim().length > 255) errors.availability = "255 caractères maximum.";
+  if (
+    "availability" in changes &&
+    form.availability.trim().length > 255
+  ) {
+    errors.availability = "255 caractères maximum.";
+  }
 
   return errors;
 }
 
-/**
- * Seulement les champs modifiés, au format attendu par PUT /me.
- * Jamais blood_group, email, role ni center (D63 et ProfileController).
- */
 function changedFields(form, initial) {
   const changes = {};
 
-  for (const field of ["name", "phone", "city"]) {
+  for (const field of ["name", "city"]) {
     const value = form[field].trim();
-    if (value !== initial[field]) changes[field] = value;
+    const previous = initial[field].trim();
+
+    if (value !== previous) changes[field] = value;
   }
+
+  const phone = compactPhone(form.phone);
+  const initialPhone = compactPhone(initial.phone);
+
+  if (phone !== initialPhone) {
+    changes.phone = phone;
+  }
+
   for (const field of ["sex", "birth_date"]) {
-    if (form[field] !== initial[field]) changes[field] = form[field];
+    if (form[field] !== initial[field]) {
+      changes[field] = form[field];
+    }
   }
 
   const availability = form.availability.trim();
+
   if (availability !== initial.availability) {
-    changes.availability = availability === "" ? null : availability; // effacé → null
+    changes.availability = availability === "" ? null : availability;
   }
 
   if (form.alerts_enabled !== initial.alerts_enabled) {
@@ -125,7 +155,6 @@ function changedFields(form, initial) {
   return changes;
 }
 
-/** Titre d'une section du formulaire, avec une icône discrète. */
 function SectionTitle({ id, icon: Icon, title, description }) {
   return (
     <div className="flex items-start gap-3">
@@ -139,48 +168,57 @@ function SectionTitle({ id, icon: Icon, title, description }) {
         <h2 id={id} className="text-lg font-semibold text-ink-900">
           {title}
         </h2>
-        {description && <p className="mt-0.5 text-sm text-ink-500">{description}</p>}
+        {description && (
+          <p className="mt-0.5 text-sm text-ink-500">{description}</p>
+        )}
       </div>
     </div>
   );
 }
 
-/**
- * Profil du donneur (/donneur/profil) : consultation + modification via PUT /me.
- * Les données viennent de useAuth().user (déjà chargé par /me) ; après succès,
- * la réponse de Laravel remplace l'utilisateur dans AuthContext (setUser).
- */
 export default function DonorProfile() {
   const { user, setUser } = useAuth();
   const reduceMotion = useReducedMotion();
+  const { status: citiesStatus, cities, retry } = useCities();
+
   const initial = formFromUser(user);
 
   const [form, setForm] = useState(initial);
   const [touched, setTouched] = useState({});
   const [serverErrors, setServerErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
-  const [savedAt, setSavedAt] = useState(null); // heure du dernier enregistrement réussi
+  const [savedAt, setSavedAt] = useState(false);
 
-  const clientErrors = validate(form);
   const changes = changedFields(form, initial);
+  const clientErrors = validate(form, changes);
   const hasChanges = Object.keys(changes).length > 0;
-  const canSubmit = hasChanges && Object.keys(clientErrors).length === 0 && !submitting;
 
-  // Apparition discrète des blocs (désactivée en mouvement réduit)
+  const canSubmit =
+    hasChanges &&
+    Object.keys(changes).every((field) => !clientErrors[field]) &&
+    !submitting;
+
+  const availableCities = cityOptions(cities, form.city);
+
   const reveal = (delay = 0) =>
     reduceMotion
       ? {}
       : {
           initial: { opacity: 0, y: 8 },
           animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.3, delay, ease: [0.22, 1, 0.36, 1] },
+          transition: {
+            duration: 0.3,
+            delay,
+            ease: [0.22, 1, 0.36, 1],
+          },
         };
 
-  // Sans profil donneur, Laravel ne pourrait pas enregistrer sexe, date, disponibilités et alertes
   if (!user?.donor_profile) {
     return (
       <main className="space-y-8">
-        <h1 className="text-3xl font-bold text-ink-900 lg:text-4xl">Mon profil</h1>
+        <h1 className="text-3xl font-bold text-ink-900 lg:text-4xl">
+          Mon profil
+        </h1>
         <EmptyState
           icon={UserX}
           title="Profil donneur introuvable"
@@ -191,18 +229,30 @@ export default function DonorProfile() {
   }
 
   const update = (field) => (event) => {
-    const value = field === "alerts_enabled" ? event.target.checked : event.target.value;
-    setForm({ ...form, [field]: value });
-    if (serverErrors[field]) setServerErrors({ ...serverErrors, [field]: undefined });
+    const value =
+      field === "alerts_enabled"
+        ? event.target.checked
+        : event.target.value;
+
+    setForm((previous) => ({ ...previous, [field]: value }));
+
+    if (serverErrors[field]) {
+      setServerErrors((previous) => ({
+        ...previous,
+        [field]: undefined,
+      }));
+    }
   };
 
   const errorFor = (field) =>
-    serverErrors[field] ?? (touched[field] ? clientErrors[field] : undefined);
+    serverErrors[field] ??
+    (touched[field] ? clientErrors[field] : undefined);
 
   const fieldProps = (field) => ({
     value: form[field],
     onChange: update(field),
-    onBlur: () => setTouched((previous) => ({ ...previous, [field]: true })),
+    onBlur: () =>
+      setTouched((previous) => ({ ...previous, [field]: true })),
     error: errorFor(field),
     disabled: submitting,
   });
@@ -215,39 +265,59 @@ export default function DonorProfile() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+
+    setTouched(
+      Object.fromEntries(
+        Object.keys(changes).map((field) => [field, true]),
+      ),
+    );
+
     if (!canSubmit) return;
+
     setSubmitting(true);
     setServerErrors({});
+
     try {
       const updated = await updateMe(changes);
-      setUser(updated); // AuthContext à jour : barre du donneur, accueil, etc.
+
+      setUser(updated);
       setForm(formFromUser(updated));
       setTouched({});
-      setSavedAt(new Date());
+      setSavedAt(true);
+
       toast.success("Profil mis à jour");
     } catch (error) {
       const fieldErrors = validationErrors(error);
       setServerErrors(fieldErrors);
-      if (Object.keys(fieldErrors).length === 0) toast.error(errorMessage(error));
-      else toast.error("Certaines informations sont invalides.");
+
+      if (Object.keys(fieldErrors).length === 0) {
+        toast.error(errorMessage(error));
+      } else {
+        toast.error("Certaines informations sont invalides.");
+      }
     } finally {
       setSubmitting(false);
     }
   }
 
-  // Complétion : uniquement les informations enregistrées par Laravel
-  const missing = COMPLETION_FIELDS.filter((field) => !field.get(user)).map((field) => field.label);
+  const missing = COMPLETION_FIELDS.filter(
+    (field) => !field.get(user),
+  ).map((field) => field.label);
+
   const completion = Math.round(
-    ((COMPLETION_FIELDS.length - missing.length) / COMPLETION_FIELDS.length) * 100,
+    ((COMPLETION_FIELDS.length - missing.length) /
+      COMPLETION_FIELDS.length) *
+      100,
   );
 
   const availabilityError = errorFor("availability");
   const bloodGroup = user.donor_profile.blood_group;
-  const bloodGroupLabel = bloodGroup ? bloodGroup.replace("-", "−") : "—"; // D24
+  const bloodGroupLabel = bloodGroup
+    ? bloodGroup.replace("-", "−")
+    : "—";
 
   return (
     <main className="space-y-6">
-      {/* 1. Bandeau d'en-tête */}
       <motion.section
         {...reveal(0)}
         aria-labelledby="profile-title"
@@ -261,9 +331,13 @@ export default function DonorProfile() {
             >
               {initialsOf(user.name)}
             </span>
+
             <div className="min-w-0">
               <p className="text-sm text-white/80">Mon profil</p>
-              <h1 id="profile-title" className="text-2xl font-bold break-words sm:text-3xl">
+              <h1
+                id="profile-title"
+                className="text-2xl font-bold break-words sm:text-3xl"
+              >
                 {user.name}
               </h1>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/85">
@@ -278,12 +352,12 @@ export default function DonorProfile() {
             </div>
           </div>
 
-          {/* Barre de complétion */}
           <div className="w-full sm:max-w-64">
             <div className="flex items-baseline justify-between text-sm">
               <span className="font-medium">Profil complété</span>
               <span className="font-bold">{completion} %</span>
             </div>
+
             <div
               role="progressbar"
               aria-label="Complétion du profil"
@@ -296,24 +370,39 @@ export default function DonorProfile() {
                 className="h-full origin-left rounded-full bg-white"
                 initial={reduceMotion ? false : { scaleX: 0 }}
                 animate={{ scaleX: completion / 100 }}
-                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                transition={{
+                  duration: 0.6,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
               />
             </div>
+
             <p className="mt-2 text-xs text-white/80">
-              {missing.length === 0 ? "Toutes vos informations sont renseignées." : `À compléter : ${missing.join(", ")}.`}
+              {missing.length === 0
+                ? "Toutes vos informations sont renseignées."
+                : `À compléter : ${missing.join(", ")}.`}
             </p>
           </div>
         </div>
       </motion.section>
 
       <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
-        {/* 2. Colonne d'identité (lecture seule) */}
-        <motion.div {...reveal(0.05)} className="space-y-6 lg:sticky lg:top-6">
-          {/* Groupe sanguin mis en valeur (D63 : lecture seule) */}
-          <Card as="section" aria-labelledby="blood-title" className=" text-center">
-            <h2 id="blood-title" className="text-sm font-medium text-ink-500">
+        <motion.div
+          {...reveal(0.05)}
+          className="space-y-6 lg:sticky lg:top-6"
+        >
+          <Card
+            as="section"
+            aria-labelledby="blood-title"
+            className="text-center"
+          >
+            <h2
+              id="blood-title"
+              className="text-sm font-medium text-ink-500"
+            >
               Mon groupe sanguin
             </h2>
+
             <div className="mt-4 flex justify-center">
               <span className="relative flex size-28 items-center justify-center rounded-full bg-linear-to-br from-blood-600 to-blood-800 text-4xl font-bold text-white shadow-lg shadow-blood-600/25">
                 {bloodGroupLabel}
@@ -325,45 +414,72 @@ export default function DonorProfile() {
                 </span>
               </span>
             </div>
+
             <p className="mt-4 text-xs text-ink-500">
               Lecture seule · En cas d'erreur, contactez votre centre.
             </p>
           </Card>
 
-          {/* Mon compte (lecture seule) */}
-          <Card as="section" aria-labelledby="account-title" className=" space-y-4">
-            <h2 id="account-title" className="text-lg font-semibold text-ink-900">
+          <Card
+            as="section"
+            aria-labelledby="account-title"
+            className="space-y-4"
+          >
+            <h2
+              id="account-title"
+              className="text-lg font-semibold text-ink-900"
+            >
               Mon compte
             </h2>
+
             <dl className="space-y-3 text-sm">
               <div className="flex items-start gap-3">
-                <Mail aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink-500" />
+                <Mail
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-ink-500"
+                />
                 <div className="min-w-0">
                   <dt className="text-ink-500">E-mail</dt>
-                  <dd className="break-words text-ink-900">{user.email}</dd>
+                  <dd className="break-words text-ink-900">
+                    {user.email}
+                  </dd>
                 </div>
               </div>
+
               <div className="flex items-start gap-3">
-                <BadgeCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink-500" />
+                <BadgeCheck
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-ink-500"
+                />
                 <div>
                   <dt className="text-ink-500">Type de compte</dt>
-                  <dd className="text-ink-900">{ROLE_LABELS[user.role] ?? user.role}</dd>
+                  <dd className="text-ink-900">
+                    {ROLE_LABELS[user.role] ?? user.role}
+                  </dd>
                 </div>
               </div>
             </dl>
           </Card>
         </motion.div>
 
-        {/* 3. Formulaire : uniquement les champs modifiables */}
-        <form onSubmit={handleSubmit} noValidate className="space-y-6 lg:col-span-2">
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-6 lg:col-span-2"
+        >
           <motion.div {...reveal(0.1)}>
-            <Card as="section" aria-labelledby="personal-title" className=" space-y-5">
+            <Card
+              as="section"
+              aria-labelledby="personal-title"
+              className="space-y-5"
+            >
               <SectionTitle
                 id="personal-title"
                 icon={UserRound}
                 title="Informations personnelles"
                 description="Le sexe et la date de naissance servent au calcul de votre éligibilité."
               />
+
               <div className="grid gap-5 sm:grid-cols-2">
                 <Input
                   label="Nom complet"
@@ -371,14 +487,51 @@ export default function DonorProfile() {
                   className="sm:col-span-2"
                   {...fieldProps("name")}
                 />
-                <Input label="Téléphone" type="tel" autoComplete="tel" {...fieldProps("phone")} />
-                <Input label="Ville" autoComplete="address-level2" {...fieldProps("city")} />
+
+                <Input
+                  label="Téléphone"
+                  type="tel"
+                  placeholder="06 12 34 56 78"
+                  autoComplete="tel"
+                  {...fieldProps("phone")}
+                />
+
+                <div>
+                  <Select
+                    label="Ville"
+                    placeholder={
+                      citiesStatus === "loading"
+                        ? "Chargement des villes..."
+                        : "Choisir une ville"
+                    }
+                    options={availableCities}
+                    {...fieldProps("city")}
+                    disabled={submitting || citiesStatus !== "success"}
+                  />
+
+                  {citiesStatus === "error" && (
+                    <div className="mt-2">
+                      <p className="text-sm text-blood-600">
+                        Impossible de charger les villes.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={retry}
+                        className="mt-1 text-sm font-semibold text-blood-600 hover:underline"
+                      >
+                        Réessayer
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <Select
                   label="Sexe"
                   placeholder="Choisir"
                   options={SEX_OPTIONS}
                   {...fieldProps("sex")}
                 />
+
                 <Input
                   label="Date de naissance"
                   type="date"
@@ -391,7 +544,11 @@ export default function DonorProfile() {
           </motion.div>
 
           <motion.div {...reveal(0.15)}>
-            <Card as="section" aria-labelledby="preferences-title" className=" space-y-5">
+            <Card
+              as="section"
+              aria-labelledby="preferences-title"
+              className="space-y-5"
+            >
               <SectionTitle
                 id="preferences-title"
                 icon={CalendarClock}
@@ -399,14 +556,17 @@ export default function DonorProfile() {
                 description="Aidez les centres à vous contacter au bon moment."
               />
 
-              {/* Disponibilités : texte libre facultatif (pas de composant Textarea dans ui/) */}
               <div>
                 <label
                   htmlFor="profile-availability"
                   className="mb-1 block text-sm font-semibold text-ink-900"
                 >
-                  Disponibilités <span className="font-normal text-ink-500">(facultatif)</span>
+                  Disponibilités{" "}
+                  <span className="font-normal text-ink-500">
+                    (facultatif)
+                  </span>
                 </label>
+
                 <input
                   id="profile-availability"
                   type="text"
@@ -414,33 +574,53 @@ export default function DonorProfile() {
                   placeholder="Ex. : matin en semaine"
                   value={form.availability}
                   onChange={update("availability")}
-                  onBlur={() => setTouched((previous) => ({ ...previous, availability: true }))}
+                  onBlur={() =>
+                    setTouched((previous) => ({
+                      ...previous,
+                      availability: true,
+                    }))
+                  }
                   disabled={submitting}
                   aria-invalid={Boolean(availabilityError)}
-                  aria-describedby={availabilityError ? "profile-availability-error" : undefined}
-                  className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-ink-900 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-blood-600 ${availabilityError ? "border-blood-600" : "border-line"}`}
+                  aria-describedby={
+                    availabilityError
+                      ? "profile-availability-error"
+                      : undefined
+                  }
+                  className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-ink-900 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-blood-600 ${
+                    availabilityError
+                      ? "border-blood-600"
+                      : "border-line"
+                  }`}
                 />
+
                 {availabilityError && (
-                  <p id="profile-availability-error" className="mt-1 text-sm text-blood-600">
+                  <p
+                    id="profile-availability-error"
+                    className="mt-1 text-sm text-blood-600"
+                  >
                     {availabilityError}
                   </p>
                 )}
               </div>
 
-              {/* Alertes : interrupteur (case à cocher native, accessible au clavier) */}
               <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-line bg-page px-4 py-3">
                 <span className="flex items-start gap-3">
-                  <Bell aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-blood-600" />
+                  <Bell
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-blood-600"
+                  />
                   <span className="text-sm">
                     <span className="block font-semibold text-ink-900">
                       Recevoir les alertes de besoins
                     </span>
                     <span className="block text-ink-500">
-                      Vous êtes prévenu quand un centre de votre ville recherche votre groupe
-                      sanguin.
+                      Vous êtes prévenu quand un centre de votre ville
+                      recherche votre groupe sanguin.
                     </span>
                   </span>
                 </span>
+
                 <input
                   type="checkbox"
                   role="switch"
@@ -449,37 +629,55 @@ export default function DonorProfile() {
                   disabled={submitting}
                   className="peer sr-only"
                 />
+
                 <span
                   aria-hidden="true"
                   className="relative h-6 w-11 shrink-0 rounded-full bg-line transition-colors peer-checked:bg-blood-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blood-600 peer-disabled:opacity-50 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-5 motion-reduce:transition-none motion-reduce:after:transition-none"
                 />
               </label>
+
               {serverErrors.alerts_enabled && (
-                <p className="text-sm text-blood-600">{serverErrors.alerts_enabled}</p>
+                <p className="text-sm text-blood-600">
+                  {serverErrors.alerts_enabled}
+                </p>
               )}
             </Card>
           </motion.div>
 
-          {/* 4. Barre d'actions collante */}
           <div className="sticky bottom-4 z-10">
             <div
-              className={`flex flex-col gap-3 rounded-card border bg-white p-4 shadow-lg transition-colors motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between ${hasChanges ? "border-blood-600/30" : "border-line"}`}
+              className={`flex flex-col gap-3 rounded-card border bg-white p-4 shadow-lg transition-colors motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between ${
+                hasChanges ? "border-blood-600/30" : "border-line"
+              }`}
             >
               <p role="status" className="flex items-center gap-2 text-sm">
                 {hasChanges ? (
                   <>
-                    <span aria-hidden="true" className="size-2 rounded-full bg-blood-600" />
-                    <span className="font-medium text-ink-900">Modifications non enregistrées</span>
+                    <span
+                      aria-hidden="true"
+                      className="size-2 rounded-full bg-blood-600"
+                    />
+                    <span className="font-medium text-ink-900">
+                      Modifications non enregistrées
+                    </span>
                   </>
                 ) : savedAt ? (
                   <>
-                    <CircleCheck aria-hidden="true" className="size-4 text-ok-700" />
-                    <span className="text-ok-700">Profil enregistré à {formatTime(savedAt)}</span>
+                    <CircleCheck
+                      aria-hidden="true"
+                      className="size-4 text-ok-700"
+                    />
+                    <span className="text-ok-700">
+                      Profil enregistré
+                    </span>
                   </>
                 ) : (
-                  <span className="text-ink-500">Vos informations sont à jour.</span>
+                  <span className="text-ink-500">
+                    Vos informations sont à jour.
+                  </span>
                 )}
               </p>
+
               <div className="flex gap-3 sm:shrink-0">
                 <Button
                   variant="secondary"
@@ -489,7 +687,12 @@ export default function DonorProfile() {
                 >
                   Annuler
                 </Button>
-                <Button type="submit" disabled={!canSubmit} className="flex-1 sm:flex-none">
+
+                <Button
+                  type="submit"
+                  disabled={!canSubmit}
+                  className="flex-1 sm:flex-none"
+                >
                   <span className="inline-flex items-center justify-center gap-2">
                     {submitting ? (
                       <Loader2
@@ -499,7 +702,7 @@ export default function DonorProfile() {
                     ) : (
                       <Save aria-hidden="true" className="size-4" />
                     )}
-                    {submitting ? "Enregistrement…" : "Enregistrer"}
+                    {submitting ? "Enregistrement..." : "Enregistrer"}
                   </span>
                 </Button>
               </div>

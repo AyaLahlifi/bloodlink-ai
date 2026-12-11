@@ -17,9 +17,16 @@ import UserAvatar from "../../components/admin/UserAvatar";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import Input from "../../components/ui/Input";
+import Select from "../../components/ui/Select";
 import { useAuth } from "../../context/auth";
 import { SPACE_LABELS } from "../../lib/navigation";
 import { ROLE_LABELS } from "../../lib/roles";
+import {
+  compactPhone,
+  isValidMoroccanPhone,
+  nameError,
+} from "../../lib/accountValidation";
+import { useCities, cityOptions } from "../../hooks/useCities";
 
 const CARD_STYLE =
   "relative overflow-hidden transition-shadow duration-200 hover:shadow-md motion-reduce:transition-none";
@@ -30,6 +37,33 @@ function formFrom(user) {
     phone: user?.phone ?? "",
     city: user?.city ?? "",
   };
+}
+
+function getChanges(form, initial) {
+  const changes = {};
+
+  const name = form.name.trim();
+  const initialName = initial.name.trim();
+
+  if (name !== initialName) {
+    changes.name = name;
+  }
+
+  const phone = compactPhone(form.phone);
+  const initialPhone = compactPhone(initial.phone);
+
+  if (phone !== initialPhone) {
+    changes.phone = phone;
+  }
+
+  const city = form.city.trim();
+  const initialCity = initial.city.trim();
+
+  if (city !== initialCity) {
+    changes.city = city;
+  }
+
+  return changes;
 }
 
 function AccentBar() {
@@ -79,17 +113,11 @@ function InfoRow({ icon: Icon, label, value }) {
   );
 }
 
-/**
- * Paramètres du responsable de centre : /responsable/parametres.
- * - Profil : nom, téléphone et ville modifiables via PUT /me.
- * - E-mail et rôle affichés en lecture seule.
- * - Centre : nom et ville affichés en lecture seule.
- * Après succès, AuthContext est actualisé en conservant le centre
- * si la réponse de PUT /me ne le contient pas.
- */
 export default function Settings() {
   const { user, setUser } = useAuth();
   const center = user?.center ?? null;
+
+  const { status: citiesStatus, cities, retry } = useCities();
 
   const [form, setForm] = useState(() => formFrom(user));
   const [errors, setErrors] = useState({});
@@ -97,15 +125,15 @@ export default function Settings() {
   const saveLock = useRef(false);
 
   const saved = formFrom(user);
-  const changed =
-    form.name.trim() !== saved.name ||
-    form.phone.trim() !== saved.phone ||
-    form.city.trim() !== saved.city;
+  const changes = getChanges(form, saved);
+  const changed = Object.keys(changes).length > 0;
 
+  const availableCities = cityOptions(cities, form.city);
   const roleLabel = ROLE_LABELS[user?.role] ?? user?.role;
 
   const handleChange = (event) => {
     const { name, value } = event.target;
+
     setForm((previous) => ({ ...previous, [name]: value }));
     setErrors((previous) => ({ ...previous, [name]: undefined }));
   };
@@ -120,24 +148,56 @@ export default function Settings() {
 
     if (saveLock.current || !changed) return;
 
+    const nextErrors = {};
+
+    if ("name" in changes) {
+      const error = nameError(form.name);
+      if (error) nextErrors.name = error;
+    }
+
+    if ("phone" in changes) {
+      if (!form.phone.trim()) {
+        nextErrors.phone = "Le téléphone est obligatoire.";
+      } else if (!isValidMoroccanPhone(form.phone)) {
+        nextErrors.phone =
+          "Numéro marocain invalide (05, 06 ou 07).";
+      }
+    }
+
+    if ("city" in changes) {
+      if (!form.city.trim()) {
+        nextErrors.city = "La ville est obligatoire.";
+      } else if (form.city.trim().length > 100) {
+        nextErrors.city = "100 caractères maximum.";
+      }
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toast.error("Vérifiez les champs indiqués.");
+      return;
+    }
+
     saveLock.current = true;
     setSaving(true);
     setErrors({});
 
     try {
-      const updated = await updateMe({
-        name: form.name.trim(),
-        phone: form.phone.trim(),
-        city: form.city.trim(),
-      });
+      const updated = await updateMe(changes);
+
+      const mergedUser = {
+        ...user,
+        ...updated,
+        center: updated?.center ?? user?.center ?? null,
+      };
 
       setUser((previous) => ({
         ...previous,
         ...updated,
-        center: updated?.center ?? previous?.center ?? null,
+        center: updated?.center ?? previous?.center ?? center,
       }));
 
-      setForm(formFrom(updated));
+      setForm(formFrom(mergedUser));
       toast.success("Profil mis à jour.");
     } catch (error) {
       if (error.response?.status === 422) {
@@ -231,6 +291,7 @@ export default function Settings() {
                 label="Téléphone"
                 name="phone"
                 type="tel"
+                placeholder="06 12 34 56 78"
                 value={form.phone}
                 onChange={handleChange}
                 error={errors.phone}
@@ -238,15 +299,37 @@ export default function Settings() {
                 disabled={saving}
               />
 
-              <Input
-                label="Ville"
-                name="city"
-                value={form.city}
-                onChange={handleChange}
-                error={errors.city}
-                autoComplete="address-level2"
-                disabled={saving}
-              />
+              <div>
+                <Select
+                  label="Ville"
+                  name="city"
+                  value={form.city}
+                  onChange={handleChange}
+                  error={errors.city}
+                  placeholder={
+                    citiesStatus === "loading"
+                      ? "Chargement des villes..."
+                      : "Choisir une ville"
+                  }
+                  options={availableCities}
+                  disabled={saving || citiesStatus !== "success"}
+                />
+
+                {citiesStatus === "error" && (
+                  <div className="mt-2">
+                    <p className="text-sm text-blood-600">
+                      Impossible de charger les villes.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={retry}
+                      className="mt-1 text-sm font-semibold text-blood-600 hover:underline"
+                    >
+                      Réessayer
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="flex flex-col-reverse gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
@@ -267,7 +350,7 @@ export default function Settings() {
                 </Button>
 
                 <Button type="submit" disabled={saving || !changed}>
-                  {saving ? "Enregistrement…" : "Enregistrer"}
+                  {saving ? "Enregistrement..." : "Enregistrer"}
                 </Button>
               </div>
             </div>

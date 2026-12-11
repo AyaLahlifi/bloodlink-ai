@@ -1,5 +1,5 @@
 
-// Liens de navigation de chaque espace, lus par la Sidebar (desktop) et la MobileTabBar (mobile).
+ // Liens de navigation de chaque espace, lus par la Sidebar (desktop) et la MobileTabBar (mobile).
 // Une seule liste par espace : un lien se modifie ici, à un seul endroit.
 
 import {
@@ -12,6 +12,7 @@ import {
   Settings,
   Sparkles,
   Users,
+  UserRound,
 } from "lucide-react";
 
 // Chaque lien :
@@ -50,6 +51,13 @@ export const DONOR_NAV = [
     short: "Accueil",
     icon: House,
     end: true,
+    mobile: true,
+  },
+  {
+    to: "/donneur/profil",
+    label: "Mon profil",
+    short: "Profil",
+    icon: UserRound,
     mobile: true,
   },
   {
