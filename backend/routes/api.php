@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\CenterCampaignController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\EligibilityController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Api\AiSuggestionController;
 use App\Http\Controllers\Api\ForecastController;
 use App\Http\Controllers\Api\DonationController;
 use App\Http\Controllers\Api\CampaignController;
+use App\Http\Controllers\Api\CenterSlotController;
 use App\Http\Controllers\Api\CenterController;
 // Toutes ces routes sont préfixées par /api (voir docs/API.md).
 
@@ -43,6 +45,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/needs/eligible-donors/count', [NeedController::class, 'eligibleDonorsCount']);
         Route::post('/needs', [NeedController::class, 'store']);
         Route::patch('/needs/{bloodRequest}', [NeedController::class, 'update']);
+        // Créneaux de SON centre (T3)
+        Route::get('/center/slots', [CenterSlotController::class, 'index']);
+        Route::post('/slots', [CenterSlotController::class, 'store']);
+        Route::patch('/slots/{slot}', [CenterSlotController::class, 'update']);
+        Route::delete('/slots/{slot}', [CenterSlotController::class, 'destroy']);
+        // Campagnes de SON centre (T5)
+        Route::get('/center/campaigns', [CenterCampaignController::class, 'index']);
+        Route::post('/campaigns', [CenterCampaignController::class, 'store']);
+        Route::patch('/campaigns/{campaign}', [CenterCampaignController::class, 'update']);
+        Route::delete('/campaigns/{campaign}', [CenterCampaignController::class, 'destroy']); 
         Route::get('/dashboard', [DashboardController::class, 'show']); 
         Route::get('/forecasts', [ForecastController::class, 'index']);
         Route::post('/forecasts/refresh', [ForecastController::class, 'refresh']);
