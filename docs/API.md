@@ -82,6 +82,7 @@ Le centre est toujours celui du responsable connecté (jamais envoyé dans la re
 | ✅ | PATCH | `/users/{id}` | admin | `{role, center_id?}` → `user` (`center_id` obligatoire pour `responsable` et `personnel_medical`) |
 | ✅ | DELETE | `/users/{id}` | admin | → 204 |
 | ✅ | GET | `/centers` | connecté | → `[{id, name, city}]` trié par ville puis par nom, non paginé (listes déroulantes, ex. rattacher un responsable à un centre) |
+| ✅ | POST | `/centers` | admin | T8 : `{name, city, address?}` → 201 + `{id, name, city, address, stocks_count: 8}`. Crée aussi les 8 stocks du centre (un par groupe, 0 poche, seuil 10) dans la même transaction. `city` dans la liste `GET /cities` ; 422 si un centre porte déjà ce nom dans la même ville (`errors.name`). Messages d'erreur en français |
 
 ## Formats communs
 
