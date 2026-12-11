@@ -13,18 +13,18 @@ Plusieurs tables existent dans la base (`slots`, `campaigns`, `centers`) mais **
 Pour chaque tâche : **Aya fait le backend et met à jour `docs/API.md`**, puis **Fati fait l'écran** à partir de la route documentée (règle de [SETUP.md](SETUP.md#qui-touche-quoi-pour-éviter-les-conflits)).
 Aya peut enchaîner T1 → T3 → T5 → T7 pendant que Fati fait l'écran de la tâche précédente.
 
-| Priorité | Tâche                                                               | Qui        | Dépend de | Fait      |
-| -------- | ------------------------------------------------------------------- | ---------- | --------- | --------- |
-| P1       | T1 · `GET /centers`                                                 | Aya        | —         | [ ]       |
-| P1       | T2 · Choisir le centre d'un responsable / personnel médical (admin) | Fati       | T1        | [ ]       |
-| P1       | T3 · Créneaux côté responsable (API)                                | Aya        | —         | [ ]       |
-| P1       | T4 · Page « Créneaux » du responsable                               | Fati       | T3        | [ ]       |
-| P1       | T5 · Campagnes côté responsable (API)                               | Aya        | —         | [ ]       |
-| P1       | T6 · Page « Campagnes » du responsable                              | Fati       | T5        | [ ]       |
-| P1       | T7 · « Participer » à une campagne → vraie réservation (US6)        | Aya + Fati | T3, T5    | [ ]       |
-| P2       | T8 · Ajouter un centre (admin)                                      | Aya + Fati | T1        | [ ]       |
-| P3       | T9 · Règles d'éligibilité modifiables                               | —          | —         | évolution |
-| P3       | T10 · Groupe sanguin vérifié lors du don                            | —          | —         | évolution |
+| Priorité | Tâche                                                               | Qui        | Dépend de | Fait                         |
+| -------- | ------------------------------------------------------------------- | ---------- | --------- | ---------------------------- |
+| P1       | T1 · `GET /centers`                                                 | Aya        | —         | [x] #41                      |
+| P1       | T2 · Choisir le centre d'un responsable / personnel médical (admin) | Fati       | T1        | [ ]                          |
+| P1       | T3 · Créneaux côté responsable (API)                                | Aya        | —         | [x] #44 (inclus avec T5)     |
+| P1       | T4 · Page « Créneaux » du responsable                               | Fati       | T3        | [ ]                          |
+| P1       | T5 · Campagnes côté responsable (API)                               | Aya        | —         | [x] #44                      |
+| P1       | T6 · Page « Campagnes » du responsable                              | Fati       | T5        | [ ]                          |
+| P1       | T7 · « Participer » à une campagne → vraie réservation (US6)        | Aya + Fati | T3, T5    | [ ] back fait (PR #…), front à faire |
+| P2       | T8 · Ajouter un centre (admin)                                      | Aya + Fati | T1        | [ ]                          |
+| P3       | T9 · Règles d'éligibilité modifiables                               | —          | —         | évolution                    |
+| P3       | T10 · Groupe sanguin vérifié lors du don                            | —          | —         | évolution                    |
 
 **Si le temps manque : T1 à T4 en priorité** (sans eux, on ne peut ni créer un responsable rattaché à un centre, ni ouvrir de créneaux). T9 et T10 restent dans le seeder et sont présentées à la soutenance comme des évolutions prévues.
 
@@ -127,10 +127,10 @@ Routes dans le groupe `role:responsable` :
 
 ### T7 · « Participer » mène à une vraie réservation — Aya + Fati
 
-- **Back (Aya)** : `GET /slots` accepte un filtre `campaign_id` (comme `blood_request_id` aujourd'hui) et ne renvoie que les créneaux de cette campagne. Test + doc.
-- **Front (Fati)** : sur `/campagnes`, « Participer » envoie le donneur connecté vers `/donneur/reserver?campagne=ID` ; `BookAppointment.jsx` lit ce paramètre et filtre les créneaux. Si aucun créneau : `EmptyState` « Pas encore de créneau pour cette campagne ».
+- **Back (Aya)** : ✅ fait (PR #…). `GET /slots` accepte un filtre `campaign_id` (comme `blood_request_id` aujourd'hui) et ne renvoie que les créneaux de cette campagne, jusqu'à son dernier jour (même au-delà de 14 jours). Liste vide si la campagne n'a pas de créneau ; 422 si elle n'existe pas. Tests dans `CampaignSlotsTest.php`, doc dans `docs/API.md`.
+- **Front (Fati)** : ⏳ à faire. Sur `/campagnes`, « Participer » envoie le donneur connecté vers `/donneur/reserver?campagne=ID` ; `BookAppointment.jsx` lit ce paramètre et appelle `GET /slots?campaign_id=ID`. Si aucun créneau : `EmptyState` « Pas encore de créneau pour cette campagne ».
 
-> **Claude Code** : « Fais la partie back (ou front) de T7 de docs/RESTE-A-FAIRE.md. »
+> **Claude Code** : « Fais la partie front de T7 de docs/RESTE-A-FAIRE.md. »
 
 ---
 
