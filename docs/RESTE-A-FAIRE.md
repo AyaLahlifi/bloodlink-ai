@@ -22,7 +22,7 @@ Aya peut enchaîner T1 → T3 → T5 → T7 pendant que Fati fait l'écran de la
 | P1       | T5 · Campagnes côté responsable (API)                               | Aya        | —         | [x] #44                      |
 | P1       | T6 · Page « Campagnes » du responsable                              | Fati       | T5        | [ ]                          |
 | P1       | T7 · « Participer » à une campagne → vraie réservation (US6)        | Aya + Fati | T3, T5    | [ ] back fait (#45), front à faire |
-| P1       | N3 · Réponses aux alertes (nombre de réservations par demande)      | Aya + Fati | —         | [ ] back fait (PR #…), front à faire |
+| P1       | N3 · Réponses aux alertes (nombre de réservations par demande)      | Aya + Fati | —         | [ ] back fait (PR #46), front à faire |
 | P2       | T8 · Ajouter un centre (admin)                                      | Aya + Fati | T1        | [ ]                          |
 | P3       | T9 · Règles d'éligibilité modifiables                               | —          | —         | évolution                    |
 | P3       | T10 · Groupe sanguin vérifié lors du don                            | —          | —         | évolution                    |
@@ -135,7 +135,7 @@ Routes dans le groupe `role:responsable` :
 
 ### N3 · Réponses aux alertes — Aya + Fati
 
-- **Back (Aya)** : ✅ fait (PR #…). Chaque demande de `GET /needs` (et les réponses de `POST` / `PATCH /needs`) a `bookings_count` : réservations reçues pour la demande (RDV en attente, confirmés ou honorés ; les annulés ne comptent pas). Comptage en une seule requête SQL (`withCount`). Tests dans `NeedBookingsTest.php`, doc dans `docs/API.md`.
+- **Back (Aya)** : ✅ fait (PR #46). Chaque demande de `GET /needs` (et les réponses de `POST` / `PATCH /needs`) a `bookings_count` : réservations reçues pour la demande (RDV en attente, confirmés ou honorés ; les annulés ne comptent pas). Comptage en une seule requête SQL (`withCount`). Tests dans `NeedBookingsTest.php`, doc dans `docs/API.md`.
 - **Front (Fati)** : ⏳ à faire. Sur la page « Demandes » du responsable (`Requests.jsx`, `NeedRequestCard`), afficher à côté de « 12 donneurs alertés » : « 3 réservations » (« Aucune réservation » si 0, « 1 réservation » au singulier).
 
 > **Claude Code** : « Fais la partie front de N3 de docs/RESTE-A-FAIRE.md. »
