@@ -37,6 +37,14 @@ Le centre est toujours celui du responsable connecté (jamais envoyé dans la re
 | ✅ | PATCH | `/slots/{id}` | responsable | mêmes champs, tous facultatifs → créneau. 422 si `capacity` devient plus petite que le nombre de RDV déjà pris ; 403 si autre centre |
 | ✅ | DELETE | `/slots/{id}` | responsable | → 204. 422 si le créneau a des RDV actifs (en attente ou confirmés) ; 403 si autre centre |
 
+## Campagnes (responsable)
+
+| Statut | Méthode | Route | Rôle | Corps → Réponse |
+| ------ | ------- | ----- | ---- | --------------- |
+| ✅ | GET | `/center/campaigns` | responsable | → toutes les campagnes du centre (passées comprises), les plus récentes d'abord : `[{id, title, location, starts_on, ends_on, slots_count}]` |
+| ✅ | POST | `/campaigns` | responsable | `{title, location, starts_on, ends_on}` → campagne (201). `starts_on` ≥ aujourd'hui, `ends_on` ≥ `starts_on`. Le centre vient du compte connecté |
+| ✅ | PATCH | `/campaigns/{id}` | responsable | mêmes champs → campagne. 403 si autre centre ; 422 si des créneaux de la campagne sortiraient des nouvelles dates |
+| ✅ | DELETE | `/campaigns/{id}` | responsable | → 204. 403 si autre centre. Les créneaux restent, sans campagne (`campaign: null`) |
 ## Donneur
 
 | Statut | Méthode | Route | Rôle | Corps → Réponse |

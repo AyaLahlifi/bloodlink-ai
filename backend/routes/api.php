@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\CenterCampaignController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\EligibilityController;
@@ -49,6 +50,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/slots', [CenterSlotController::class, 'store']);
         Route::patch('/slots/{slot}', [CenterSlotController::class, 'update']);
         Route::delete('/slots/{slot}', [CenterSlotController::class, 'destroy']);
+        // Campagnes de SON centre (T5)
+        Route::get('/center/campaigns', [CenterCampaignController::class, 'index']);
+        Route::post('/campaigns', [CenterCampaignController::class, 'store']);
+        Route::patch('/campaigns/{campaign}', [CenterCampaignController::class, 'update']);
+        Route::delete('/campaigns/{campaign}', [CenterCampaignController::class, 'destroy']); 
         Route::get('/dashboard', [DashboardController::class, 'show']); 
         Route::get('/forecasts', [ForecastController::class, 'index']);
         Route::post('/forecasts/refresh', [ForecastController::class, 'refresh']);
