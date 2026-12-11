@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\AiSuggestionController;
 use App\Http\Controllers\Api\ForecastController;
 use App\Http\Controllers\Api\DonationController;
 use App\Http\Controllers\Api\CampaignController;
+use App\Http\Controllers\Api\CenterController;
 // Toutes ces routes sont préfixées par /api (voir docs/API.md).
 
 // Routes publiques
@@ -32,6 +33,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::put('/me', [ProfileController::class, 'update']);
     Route::post('/logout', [AuthController::class, 'logout']);
+    // Liste des centres pour les listes déroulantes (tout utilisateur connecté)
+    Route::get('/centers', [CenterController::class, 'index']);
 
     // Responsable de centre : stocks et demandes de SON centre
     Route::middleware('role:responsable')->group(function () {
