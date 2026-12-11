@@ -19,3 +19,4 @@ export const updateMe = (data) =>
   client.put("/me", data).then((response) => response.data);
 
 export const logout = () => client.post("/logout");
+export const fetchCities = () => client.get("/cities").then((response) => response.data);
