@@ -23,7 +23,7 @@ Aya peut enchaîner T1 → T3 → T5 → T7 pendant que Fati fait l'écran de la
 | P1       | T6 · Page « Campagnes » du responsable                              | Fati       | T5        | [ ]                          |
 | P1       | T7 · « Participer » à une campagne → vraie réservation (US6)        | Aya + Fati | T3, T5    | [ ] back fait (#45), front à faire |
 | P1       | N3 · Réponses aux alertes (nombre de réservations par demande)      | Aya + Fati | —         | [ ] back fait (PR #46), front à faire |
-| P2       | T8 · Ajouter un centre (admin)                                      | Aya + Fati | T1        | [ ]                          |
+| P2       | T8 · Ajouter un centre (admin)                                      | Aya + Fati | T1        | [ ] back fait (PR #47), front à faire |
 | P3       | T9 · Règles d'éligibilité modifiables                               | —          | —         | évolution                    |
 | P3       | T10 · Groupe sanguin vérifié lors du don                            | —          | —         | évolution                    |
 
@@ -146,8 +146,10 @@ Routes dans le groupe `role:responsable` :
 
 ### T8 · Ajouter un centre — Aya + Fati
 
-- **Back** : `POST /centers` (admin) : `name` et `city` obligatoires (ville dans `config('bloodlink.cities')`), `address` facultatif. Créer aussi les 8 lignes de stock du centre (une par groupe, quantité 0, seuil 10) dans la même transaction.
-- **Front** : bouton « Ajouter un centre » dans l'espace admin, avec une `Modal`.
+- **Back (Aya)** : ✅ fait (PR #47). `POST /centers` (admin) : `name` et `city` obligatoires (ville dans `config('bloodlink.cities')`), `address` facultatif ; 422 si un centre porte déjà ce nom dans la même ville. Crée aussi les 8 lignes de stock du centre (une par groupe, quantité 0, seuil 10) dans la même transaction. Tests dans `CenterTest.php`, doc dans `docs/API.md`.
+- **Front (Fati)** : ⏳ à faire. Bouton « Ajouter un centre » dans l'espace admin, avec une `Modal` (Nom, Ville en liste issue de `GET /cities`, Adresse facultative). Toast « Centre ajouté » ; le nouveau centre apparaît aussitôt dans le choix du centre de « Modifier le rôle » (T2).
+
+> **Claude Code** : « Fais la partie front de T8 de docs/RESTE-A-FAIRE.md. »
 
 ---
 
