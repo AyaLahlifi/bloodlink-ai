@@ -35,7 +35,8 @@ class NeedController extends Controller
             'center_id' => ['sometimes', 'integer'],
         ]);
 
-        $needs = BloodRequest::with('center')
+            $needs = BloodRequest::with('center')
+            ->withCount('bookings')
             ->where('status', BloodRequestStatus::Open)
             ->where('deadline_at', '>', now())
             ->when($filters['city'] ?? null, fn ($query, $city) => $query->where('city', $city))
@@ -82,7 +83,7 @@ class NeedController extends Controller
                 // US12 : alerte les donneurs éligibles (immédiat avec QUEUE_CONNECTION=sync)
         NotifyEligibleDonors::dispatch($need);
 
-        return (new BloodRequestResource($need->refresh()->load('center')))->response()->setStatusCode(201);
+            return (new BloodRequestResource($need->refresh()->load('center')->loadCount('bookings')))->response()->setStatusCode(201);
     }
 
         /**
@@ -131,6 +132,6 @@ class NeedController extends Controller
 
         $bloodRequest->update($data);
 
-        return new BloodRequestResource($bloodRequest->load('center'));
+        return new BloodRequestResource($bloodRequest->load('center')->loadCount('bookings'));
     }
 }

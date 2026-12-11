@@ -18,10 +18,10 @@ Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `dev
 
 | Statut | Méthode | Route | Rôle | Corps → Réponse |
 | ------ | ------- | ----- | ---- | --------------- |
-| ✅ | GET | `/needs?city=&blood_group=` | public | → liste des demandes `ouverte` non dépassées, les plus urgentes d'abord `[{id, blood_group, quantity, urgency, city, message, status, requested_at, deadline_at, notified_count, center:{id, name, city}}]` (filtre `center_id` aussi accepté) |
+| ✅ | GET | `/needs?city=&blood_group=` | public | → liste des demandes `ouverte` non dépassées, les plus urgentes d'abord `[{id, blood_group, quantity, urgency, city, message, status, requested_at, deadline_at, notified_count, bookings_count, center:{id, name, city}}]` (filtre `center_id` aussi accepté). `bookings_count` (N3) = réservations reçues pour la demande : RDV liés à la demande, sauf les annulés (en attente, confirmés et honorés comptent) |
 | ✅ | GET | `/campaigns?city=` | public | US2 : → campagnes en cours ou à venir (fin ≥ aujourd'hui), triées par date de début, tableau non paginé : `[{id, title, location, starts_on: "AAAA-MM-JJ", ends_on: "AAAA-MM-JJ", center: {id, name, city}}]`. `city` facultatif (ville du centre) |
-| ✅ | POST | `/needs` | responsable | `{blood_group, quantity, urgency: "24h" \| "48h" \| "72h", deadline_at?, city?, message?}` → demande (201). Sans `deadline_at` : maintenant + urgence. La publication alerte automatiquement les donneurs éligibles (US12) ; la réponse contient `notified_count` (nombre de donneurs alertés) |
-| ✅ | PATCH | `/needs/{id}` | responsable | `{status: "satisfaite" \| "annulee"}` → demande (422 si déjà clôturée) |
+| ✅ | POST | `/needs` | responsable | `{blood_group, quantity, urgency: "24h" \| "48h" \| "72h", deadline_at?, city?, message?}` → demande (201). Sans `deadline_at` : maintenant + urgence. La publication alerte automatiquement les donneurs éligibles (US12) ; la réponse contient `notified_count` (nombre de donneurs alertés) et `bookings_count` (0 à la création) |
+| ✅ | PATCH | `/needs/{id}` | responsable | `{status: "satisfaite" \| "annulee"}` → demande, avec `bookings_count` (422 si déjà clôturée) |
 | ✅ | GET | `/needs/eligible-donors/count` | responsable | `?blood_group&city&deadline_at` → `{count}` |
 | ✅ | GET | `/stocks` | responsable | → stocks du centre `[{id, blood_group, quantity, threshold, level: "suffisant" \| "faible" \| "critique", updated_at}]` |
 | ✅ | PUT | `/stocks/{id}` | responsable | `{quantity, threshold?}` → stock |
@@ -45,11 +45,12 @@ Le centre est toujours celui du responsable connecté (jamais envoyé dans la re
 | ✅ | POST | `/campaigns` | responsable | `{title, location, starts_on, ends_on}` → campagne (201). `starts_on` ≥ aujourd'hui, `ends_on` ≥ `starts_on`. Le centre vient du compte connecté |
 | ✅ | PATCH | `/campaigns/{id}` | responsable | mêmes champs → campagne. 403 si autre centre ; 422 si des créneaux de la campagne sortiraient des nouvelles dates |
 | ✅ | DELETE | `/campaigns/{id}` | responsable | → 204. 403 si autre centre. Les créneaux restent, sans campagne (`campaign: null`) |
+
 ## Donneur
 
 | Statut | Méthode | Route | Rôle | Corps → Réponse |
 | ------ | ------- | ----- | ---- | --------------- |
-| ✅ | GET | `/my/notifications?page=` | donneur | → liste paginée, non lues d'abord puis les plus récentes : `{ data: [{id, type, message, blood_request, appointment, read_at, created_at}], meta: {current_page, last_page, total, unread_count} }`. `blood_request` a le même format que dans `/needs` (avec `center`) ; `appointment` vaut `{id, status, reserved_at}` pour les confirmations et annulations de RDV, sinon `null`. Types : `alerte_besoin`, `confirmation_rdv`, `rappel_rdv`, `annulation_rdv` |
+| ✅ | GET | `/my/notifications?page=` | donneur | → liste paginée, non lues d'abord puis les plus récentes : `{ data: [{id, type, message, blood_request, appointment, read_at, created_at}], meta: {current_page, last_page, total, unread_count} }`. `blood_request` a le même format que dans `/needs` (avec `center`, sans `bookings_count`) ; `appointment` vaut `{id, status, reserved_at}` pour les confirmations et annulations de RDV, sinon `null`. Types : `alerte_besoin`, `confirmation_rdv`, `rappel_rdv`, `annulation_rdv` |
 | ✅ | PATCH | `/my/notifications/{id}/read` | donneur | → 204 (404 si la notification appartient à un autre donneur ; une 2ᵉ lecture garde la date de la 1ʳᵉ) |
 | ✅ | PATCH | `/my/notifications/read-all` | donneur | → 204 (marque toutes ses notifications non lues comme lues) |
 | ✅ | GET | `/my/eligibility` | donneur | → `{eligible, next_possible_date, last_donation_at}` |

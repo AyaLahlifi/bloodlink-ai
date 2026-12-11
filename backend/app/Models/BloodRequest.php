@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BloodGroup;
 use App\Enums\BloodRequestStatus;
 use App\Enums\Urgency;
+use App\Enums\AppointmentStatus;
 use Database\Factories\BloodRequestFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -66,6 +67,18 @@ class BloodRequest extends Model
     {
         return $this->hasMany(Appointment::class);
     }
+
+        /**
+     * Réservations reçues grâce à la demande (N3) : RDV liés à la demande, sauf les annulés.
+     * Un RDV honoré (don fait) compte toujours comme une réponse.
+     *
+     * @return HasMany<Appointment, $this>
+     */
+    public function bookings(): HasMany
+    {
+        return $this->appointments()->where('status', '!=', AppointmentStatus::Cancelled);
+    }
+
 
     /**
      * @return HasMany<Notification, $this>
