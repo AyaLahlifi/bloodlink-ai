@@ -29,6 +29,8 @@ class BloodRequestResource extends JsonResource
             'requested_at' => $this->requested_at,
             'deadline_at' => $this->deadline_at,
             'notified_count' => $this->notified_count,
+            // N3 : réservations reçues (RDV non annulés liés à la demande). Présent dans /needs, POST et PATCH /needs
+            'bookings_count' => $this->whenCounted('bookings'),
             'center' => $this->whenLoaded('center', fn () => $this->center->only(['id', 'name', 'city'])),
         ];
     }
