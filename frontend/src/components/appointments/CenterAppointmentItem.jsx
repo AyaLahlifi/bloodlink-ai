@@ -1,5 +1,5 @@
 
-import { Clock3, Phone } from "lucide-react";
+import { Clock3, Droplet, Phone } from "lucide-react";
 import { formatTime } from "../../lib/format";
 import BloodGroupPill from "../ui/BloodGroupPill";
 import Button from "../ui/Button";
@@ -24,11 +24,17 @@ const getInitials = (name) => {
     .toUpperCase();
 };
 
+/**
+ * Un rendez-vous du centre (US7) + bouton « Enregistrer le don » (US10).
+ * onRecordDonation(appointment) : facultatif ; le bouton n'apparaît que si Laravel
+ * renvoie can_record_donation === true (jour du RDV ou après, ni annulé ni honoré).
+ */
 const CenterAppointmentItem = ({
   appointment,
   now,
   onConfirm,
   onCancel,
+  onRecordDonation,
   pending,
   disabled = false,
 }) => {
@@ -42,6 +48,11 @@ const CenterAppointmentItem = ({
   const canCancel =
     ["en_attente", "confirme"].includes(appointment.status) &&
     upcoming;
+
+  // US10 : décision de Laravel, jamais recalculée ici
+  const canRecord =
+    appointment.can_record_donation === true &&
+    typeof onRecordDonation === "function";
 
   const busy = Boolean(pending) || disabled;
 
@@ -101,7 +112,7 @@ const CenterAppointmentItem = ({
         </div>
       )}
 
-      {(canConfirm || canCancel) && (
+      {(canConfirm || canCancel || canRecord) && (
         <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
           {canCancel && (
             <Button
@@ -123,6 +134,19 @@ const CenterAppointmentItem = ({
               {pending === "confirme"
                 ? "Confirmation…"
                 : "Confirmer"}
+            </Button>
+          )}
+
+          {canRecord && (
+            <Button
+              type="button"
+              icon={Droplet}
+              disabled={busy}
+              onClick={() => onRecordDonation(appointment)}
+            >
+              {pending === "don"
+                ? "Enregistrement…"
+                : "Enregistrer le don"}
             </Button>
           )}
         </div>
