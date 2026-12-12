@@ -22,6 +22,8 @@ import StatCard from "../../components/ui/StatCard";
 import { useAuth } from "../../context/auth";
 import { formatTime } from "../../lib/format";
 
+const REFRESH_INTERVAL = 60_000;
+
 const DAY_MONTH_FORMAT = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
   month: "long",
@@ -43,7 +45,7 @@ function DashboardSkeleton() {
       <div className={CARDS_ROW}>
         {Array.from({ length: 4 }, (_, index) => (
           <div key={index} className={CARD_SLOT}>
-            <Card className=" space-y-4">
+            <Card className="space-y-4">
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-8 w-16" />
               <Skeleton className="h-4 w-32" />
@@ -54,7 +56,7 @@ function DashboardSkeleton() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {Array.from({ length: 2 }, (_, index) => (
-          <Card key={index} className=" space-y-4">
+          <Card key={index} className="space-y-4">
             <Skeleton className="h-6 w-56" />
             <Skeleton className="h-4 w-44" />
             <Skeleton className="h-64 w-full" />
@@ -62,7 +64,7 @@ function DashboardSkeleton() {
         ))}
       </div>
 
-      <Card className=" space-y-4">
+      <Card className="space-y-4">
         <Skeleton className="h-6 w-48" />
         {Array.from({ length: 3 }, (_, index) => (
           <Skeleton key={index} className="h-10 w-full" />
@@ -82,35 +84,60 @@ export default function Dashboard() {
 
   const [status, setStatus] = useState("loading");
   const [dashboard, setDashboard] = useState(null);
-  const [attempt, setAttempt] = useState(0);
   const [syncedAt, setSyncedAt] = useState(null);
   const [today] = useState(() => new Date());
+  const [refreshClicked, setRefreshClicked] = useState(false);
+
+  const handleRefreshClick = () => {
+    setRefreshClicked(true);
+
+    setTimeout(() => {
+      setRefreshClicked(false);
+    }, 300);
+  };
 
   useEffect(() => {
     if (!centerId) return undefined;
 
     let active = true;
+    let inFlight = false;
+    let hasLoaded = false;
 
-    getDashboard()
-      .then((data) => {
+    const loadDashboard = async () => {
+      if (inFlight) return;
+
+      inFlight = true;
+
+      try {
+        const data = await getDashboard();
+
         if (!active) return;
+
         setDashboard(data);
         setSyncedAt(new Date());
         setStatus("success");
-      })
-      .catch(() => {
-        if (active) setStatus("error");
-      });
+        hasLoaded = true;
+      } catch {
+        if (active && !hasLoaded) {
+          setStatus("error");
+        }
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    loadDashboard();
+
+    const intervalId = setInterval(
+      loadDashboard,
+      REFRESH_INTERVAL,
+    );
 
     return () => {
       active = false;
+      clearInterval(intervalId);
     };
-  }, [attempt, centerId]);
-
-  const retry = () => {
-    setStatus("loading");
-    setAttempt((n) => n + 1);
-  };
+  }, [centerId]);
 
   const loaded = status === "success" && dashboard !== null;
 
@@ -124,7 +151,10 @@ export default function Dashboard() {
     ? dashboard.stocks_by_group
     : [];
 
-  const mobileSubtitle = [user?.center?.name, DAY_MONTH_FORMAT.format(today)]
+  const mobileSubtitle = [
+    user?.center?.name,
+    DAY_MONTH_FORMAT.format(today),
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -149,10 +179,25 @@ export default function Dashboard() {
         </div>
 
         {loaded && (
-          <p className="hidden items-center gap-2 text-sm text-ink-500 lg:flex">
-            <RefreshCw aria-hidden="true" className="size-4" />
+          <div className="hidden items-center gap-2 text-sm text-ink-500 lg:flex">
+            <button
+              type="button"
+              onClick={handleRefreshClick}
+              aria-label="Effet visuel de l'icône d'actualisation"
+              className="rounded-full transition-transform duration-200 active:scale-90 focus-visible:outline-2 focus-visible:outline-blood-600"
+            >
+              <RefreshCw
+                aria-hidden="true"
+                className={`size-4 transition-colors duration-200 ${
+                  refreshClicked
+                    ? "text-red-600"
+                    : "text-ink-500"
+                }`}
+              />
+            </button>
+
             Mis à jour à {formatTime(syncedAt)}
-          </p>
+          </div>
         )}
       </header>
 
@@ -170,9 +215,7 @@ export default function Dashboard() {
         <EmptyState
           icon={WifiOff}
           title="Impossible de charger le tableau de bord"
-          description="Le service ne répond pas pour le moment. Vérifiez votre connexion, puis réessayez."
-          actionLabel="Réessayer"
-          onAction={retry}
+          description="Le service ne répond pas pour le moment. Une nouvelle tentative sera effectuée automatiquement."
         />
       )}
 
@@ -251,7 +294,6 @@ export default function Dashboard() {
             <DemandChart series={dashboard.demand_series} />
           </div>
 
-          {/* Suggestions de l'IA (US11) : affichées seulement s'il y en a en attente */}
           <AiSuggestions />
 
           <TodayAppointments
