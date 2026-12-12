@@ -43,21 +43,27 @@ function periodLabel(startsOn, endsOn) {
 /**
  * Badge calculé à partir des dates. Seules des dates réelles sont comparées
  * (chaînes « AAAA-MM-JJ » validées : l'ordre des chaînes est alors l'ordre des dates).
+ * « Terminée » (T6) n'apparaît que dans l'espace responsable : la route publique GET /campaigns
+ * ne renvoie que les campagnes en cours ou à venir, donc la page /campagnes ne change pas.
  */
 function statusOf(startsOn, endsOn, today) {
   if (!toLocalDate(startsOn) || !toLocalDate(endsOn) || !toLocalDate(today)) return null;
   if (startsOn > today) return { label: "À venir", className: "bg-blood-50 text-blood-600" };
   if (endsOn >= today) return { label: "En cours", className: "bg-ok-50 text-ok-700" };
-  return null; // terminée : l'API ne devrait pas la renvoyer
+  return { label: "Terminée", className: "bg-page text-ink-500 ring-1 ring-line" };
 }
 
 /**
- * Carte d'une campagne de collecte (page publique /campagnes).
- * - campaign : { id, title, location, starts_on, ends_on, center: { id, name, city } } (GET /campaigns)
+ * Carte d'une campagne de collecte : page publique /campagnes et page Campagnes du responsable (T6).
+ * - campaign : { id, title, location, starts_on, ends_on, center? }
+ *   GET /campaigns (public) renvoie center : { id, name, city } ;
+ *   GET /center/campaigns (responsable) n'a pas de center → la ligne du centre est masquée.
  * - today : date du jour « AAAA-MM-JJ » (heure locale), calculée une seule fois par la page
  * - onParticipate : bouton « Participer » ; absent → pas de bouton (ex. compte responsable)
+ * - actions : contenu facultatif affiché en bas de la carte (T6 : Modifier, Supprimer…) ;
+ *   absent → rien n'est affiché (rendu public inchangé)
  */
-export default function CampaignCard({ campaign, today, onParticipate }) {
+export default function CampaignCard({ campaign, today, onParticipate, actions = null }) {
   const start = toLocalDate(campaign.starts_on);
   const status = statusOf(campaign.starts_on, campaign.ends_on, today);
   const titleId = `campaign-${campaign.id}`;
@@ -129,6 +135,9 @@ export default function CampaignCard({ campaign, today, onParticipate }) {
           </Button>
         </div>
       )}
+
+      {/* T6 : actions du responsable (aucune sur la page publique) */}
+      {actions && <div className="mt-auto border-t border-line pt-3">{actions}</div>}
     </Card>
   );
 }
