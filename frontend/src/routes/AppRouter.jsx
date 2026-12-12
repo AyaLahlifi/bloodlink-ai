@@ -1,3 +1,4 @@
+
 import { Route, Routes } from "react-router-dom";
 
 import AdminLayout from "../layouts/AdminLayout";
@@ -8,6 +9,7 @@ import PublicLayout from "../layouts/PublicLayout";
 import { STAFF_NAV } from "../lib/navigation";
 import { ROLES } from "../lib/roles";
 
+import Centers from "../pages/admin/Centers";
 import Users from "../pages/admin/Users";
 import DevUi from "../pages/dev/DevUi";
 
@@ -101,6 +103,7 @@ export default function AppRouter() {
       <Route element={<ProtectedRoute roles={[ROLES.admin]} />}>
         <Route element={<AdminLayout />}>
           <Route path="/admin" element={<Users />} />
+          <Route path="/admin/centres" element={<Centers />} />
         </Route>
       </Route>
 
