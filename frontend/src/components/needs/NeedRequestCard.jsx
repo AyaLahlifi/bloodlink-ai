@@ -6,13 +6,25 @@ import StatusChip from "../ui/StatusChip";
 import UrgencyBadge from "../ui/UrgencyBadge";
 
 /**
+ * N3 : « 3 réservations » / « 1 réservation » / « Aucune réservation ».
+ * bookings_count absent ou non numérique → null : rien n'est affiché (aucun nombre inventé).
+ */
+function bookingsLabel(count) {
+  if (typeof count !== "number") return null;
+  if (count === 0) return "Aucune réservation";
+  return count > 1 ? `${count} réservations` : "1 réservation";
+}
+
+/**
  * Carte d'une demande en cours, version mobile (D39).
  * Distincte de NeedCard (carte publique avec « Réserver »).
  * - need : une demande de GET /needs, affichée telle quelle
+ *   (notified_count = donneurs alertés ; N3 : bookings_count = rendez-vous reçus, annulés exclus)
  * - onCloseNeed(need) : ouvre la fenêtre de clôture (D41)
  */
 export default function NeedRequestCard({ need, onCloseNeed }) {
   const alerted = need.notified_count;
+  const bookings = bookingsLabel(need.bookings_count);
 
   return (
     <Card as="article" aria-label={`Demande ${need.blood_group.replace("-", "−")}`}>
@@ -33,6 +45,12 @@ export default function NeedRequestCard({ need, onCloseNeed }) {
         <p>Échéance le {formatDayTime(need.deadline_at)}</p>
         <p>
           {alerted} {alerted > 1 ? "donneurs alertés" : "donneur alerté"}
+          {bookings && (
+            <>
+              {" · "}
+              <span className="font-medium text-ink-900">{bookings}</span>
+            </>
+          )}
         </p>
       </div>
 
