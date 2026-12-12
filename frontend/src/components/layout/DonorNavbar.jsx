@@ -1,21 +1,24 @@
+
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { LogOut, Menu, X } from "lucide-react";
+import { LogOut, Menu, UserRound, X } from "lucide-react";
 import logo from "../../assets/logo.png";
 import { useAuth } from "../../context/auth";
 import { DONOR_NAV } from "../../lib/navigation";
 import { homeFor } from "../../lib/roles";
 import Button from "../ui/Button";
 
-// Contour visible au clavier (FRONTEND.md : focus-visible visible)
+// Contour visible au clavier
 const FOCUS =
   "rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blood-600";
 
-// Lien actif : texte rouge semi-gras, sans fond (comme l'onglet actif de la barre mobile)
+const PROFILE_URL = "/donneur/profil";
+
+// Lien actif : texte rouge semi-gras, sans fond
 const linkClass = ({ isActive }) =>
   `${FOCUS} ${isActive ? "font-semibold text-blood-600" : "text-ink-900"}`;
 
-/** Pastille rouge avec un nombre (ex. notifications non lues). Rien si 0 ou inconnu. */
+/** Pastille rouge avec un nombre. Rien si 0 ou inconnu. */
 function CountBadge({ count }) {
   if (!count) return null;
   return (
@@ -26,13 +29,7 @@ function CountBadge({ count }) {
   );
 }
 
-/**
- * Barre du haut de l'espace donneur (décisions D2 et D13, pas de maquette).
- * Même structure que la navbar publique (hauteurs, marges, logo, menu mobile),
- * mais avec les liens de DONOR_NAV, le prénom et le bouton « Se déconnecter ».
- * Les liens ajoutés plus tard dans DONOR_NAV (tâche 8) apparaissent automatiquement.
- * badges : { [url]: nombre } — ex. { "/donneur/notifications": 3 } (US5, fourni par DonorLayout)
- */
+/** Barre du haut de l'espace donneur. */
 export default function DonorNavbar({ badges = {} }) {
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -61,7 +58,11 @@ export default function DonorNavbar({ badges = {} }) {
     <header className="border-b border-line bg-sky-50">
       <div className="flex h-19 items-center justify-between px-5 lg:h-22 lg:px-18">
         <Link to={homeFor(user)} onClick={closeMenu} className={FOCUS}>
-          <img src={logo} alt="BloodLink AI — mon espace" className="h-16 w-auto lg:h-17" />
+          <img
+            src={logo}
+            alt="BloodLink AI — mon espace"
+            className="h-16 w-auto lg:h-17"
+          />
         </Link>
 
         {/* Desktop : liens de l'espace donneur */}
@@ -77,15 +78,25 @@ export default function DonorNavbar({ badges = {} }) {
           ))}
         </nav>
 
-        {/* Desktop : prénom et déconnexion (D13) */}
+        {/* Desktop : prénom cliquable et déconnexion */}
         <div className="hidden items-center gap-3 lg:flex">
-          <span className="text-sm font-semibold text-ink-900">{firstName}</span>
+          <NavLink
+            to={PROFILE_URL}
+            aria-label={`Mon profil (${firstName})`}
+            className={({ isActive }) =>
+              `inline-flex items-center gap-2 text-sm ${linkClass({ isActive })}`
+            }
+          >
+            <UserRound size={18} aria-hidden="true" />
+            {firstName}
+          </NavLink>
+
           <Button variant="ghost" size="sm" icon={LogOut} onClick={logout}>
             Se déconnecter
           </Button>
         </div>
 
-        {/* Mobile : bouton qui ouvre / ferme le menu (point rouge si non lues) */}
+        {/* Mobile : bouton qui ouvre / ferme le menu */}
         <button
           ref={menuButtonRef}
           type="button"
@@ -95,17 +106,30 @@ export default function DonorNavbar({ badges = {} }) {
           onClick={() => setMenuOpen(!menuOpen)}
           className={`relative -mr-2 p-2 text-ink-900 lg:hidden ${FOCUS}`}
         >
-          {menuOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
+          {menuOpen ? (
+            <X size={24} aria-hidden="true" />
+          ) : (
+            <Menu size={24} aria-hidden="true" />
+          )}
           {hasBadge && !menuOpen && (
-            <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-2 rounded-full bg-blood-600" />
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 right-1.5 size-2 rounded-full bg-blood-600"
+            />
           )}
         </button>
       </div>
 
-      {/* Mobile : menu ouvert (liens, prénom, déconnexion) */}
+      {/* Mobile : menu ouvert */}
       {menuOpen && (
-        <div id="menu-donneur" className="border-t border-line bg-white px-5 py-4 lg:hidden">
-          <nav aria-label="Navigation de l'espace donneur" className="flex flex-col text-sm">
+        <div
+          id="menu-donneur"
+          className="border-t border-line bg-white px-5 py-4 lg:hidden"
+        >
+          <nav
+            aria-label="Navigation de l'espace donneur"
+            className="flex flex-col text-sm"
+          >
             {DONOR_NAV.map(({ to, label, end }) => (
               <NavLink
                 key={to}
@@ -121,7 +145,18 @@ export default function DonorNavbar({ badges = {} }) {
           </nav>
 
           <div className="mt-3 flex flex-col gap-3 border-t border-line pt-4">
-            <p className="text-sm font-semibold text-ink-900">{firstName}</p>
+            <NavLink
+              to={PROFILE_URL}
+              onClick={closeMenu}
+              aria-label={`Mon profil (${firstName})`}
+              className={({ isActive }) =>
+                `inline-flex items-center gap-2 py-2 text-sm ${linkClass({ isActive })}`
+              }
+            >
+              <UserRound size={18} aria-hidden="true" />
+              {firstName}
+            </NavLink>
+
             <Button
               variant="ghost"
               size="sm"

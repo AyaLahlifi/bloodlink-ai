@@ -1,3 +1,4 @@
+
 import {
   Bell,
   CalendarDays,
@@ -10,7 +11,6 @@ import {
   Settings,
   Sparkles,
   Users,
-  UserRound,
   Clock,
 } from "lucide-react";
 
@@ -109,13 +109,6 @@ export const DONOR_NAV = [
     short: "Accueil",
     icon: House,
     end: true,
-    mobile: true,
-  },
-  {
-    to: "/donneur/profil",
-    label: "Mon profil",
-    short: "Profil",
-    icon: UserRound,
     mobile: true,
   },
   {
