@@ -3,8 +3,10 @@ import { Building2, CalendarDays, CalendarX, ChevronLeft, ChevronRight, WifiOff 
 import { toast } from "sonner";
 import { getCenterAppointments, updateAppointmentStatus } from "../../api/appointments";
 import { errorMessage, validationErrors } from "../../api/client";
+import { recordDonation } from "../../api/donations";
 import CancelCenterAppointmentModal from "../../components/appointments/CancelCenterAppointmentModal";
 import CenterAppointmentItem from "../../components/appointments/CenterAppointmentItem";
+import RecordDonationModal from "../../components/appointments/RecordDonationModal";
 import Stagger, { StaggerItem } from "../../components/motion/Stagger";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
@@ -52,6 +54,15 @@ function plural(count, singular, pluralForm) {
   return `${count} ${count > 1 ? pluralForm : singular}`;
 }
 
+/** US10 : toast après l'enregistrement, avec le stock réel renvoyé par Laravel. */
+function donationToast(stock) {
+  if (typeof stock?.blood_group !== "string" || typeof stock?.quantity !== "number") {
+    return "Don enregistré.";
+  }
+  const group = stock.blood_group.replace("-", "−");
+  return `Don enregistré. Stock ${group} : ${plural(stock.quantity, "poche", "poches")}.`;
+}
+
 /** Squelettes pendant le chargement. */
 function AppointmentsSkeleton() {
   return (
@@ -78,9 +89,11 @@ function AppointmentsSkeleton() {
 }
 
 /**
- * Rendez-vous du centre (US7, D79 à D85) : /responsable/rendez-vous et /personnel.
+ * Rendez-vous du centre (US7, D79 à D85 ; US10) : /responsable/rendez-vous et /personnel.
  * Données : GET /appointments?date=AAAA-MM-JJ (tableau trié par heure, annulés compris, centre de l'utilisateur).
  * Actions : PATCH /appointments/{id} { status: "confirme" | "annule" } ; Laravel prévient le donneur.
+ * US10 : POST /donations { appointment_id, volume_ml } si can_record_donation === true
+ *   → RDV « honore » (« Don effectué ») et une poche de plus dans le stock du groupe du donneur.
  * - D79 : jour précédent / aujourd'hui / jour suivant + saut direct ; date locale.
  *   (Laravel découpe les jours en UTC : seuls des créneaux entre 0 h et 1 h, heure locale, seraient
  *   rangés la veille — sans effet pour des créneaux de jour.)
@@ -100,8 +113,10 @@ export default function CenterAppointments() {
   const [appointments, setAppointments] = useState([]);
   const [attempt, setAttempt] = useState(0);
   const [showCancelled, setShowCancelled] = useState(false);
-  const [pending, setPending] = useState(null); // { id, action: "confirme" | "annule" } ou null (affichage)
+  const [pending, setPending] = useState(null); // { id, action: "confirme" | "annule" | "don" } ou null (affichage)
   const [cancelling, setCancelling] = useState(null); // rendez-vous dans la fenêtre d'annulation, ou null
+  const [recording, setRecording] = useState(null); // US10 : rendez-vous dans la fenêtre « Enregistrer le don », ou null
+  const [volumeError, setVolumeError] = useState(null); // US10 : erreur 422 de Laravel sur volume_ml
   const actionLock = useRef(false); // verrou immédiat : bloque un 2e clic avant le nouveau rendu
 
   // Chargement du jour choisi
@@ -205,6 +220,62 @@ export default function CenterAppointments() {
   const handleConfirm = (appointment) => changeStatus(appointment, "confirme", "confirmé");
   const handleCancelConfirmed = (appointment) => changeStatus(appointment, "annule", "annulé");
 
+  // US10 : ouverture et fermeture de la fenêtre « Enregistrer le don »
+  const openRecording = (appointment) => {
+    setVolumeError(null);
+    setRecording(appointment);
+  };
+
+  const closeRecording = () => {
+    setVolumeError(null);
+    setRecording(null);
+  };
+
+  /**
+   * US10 : POST /donations. Même verrou que les autres actions (un seul envoi à la fois).
+   * Succès : Laravel ne renvoie pas le RDV ; d'après le contrat, il est « honore »
+   *   et ne peut plus recevoir de don → mise à jour locale de ces deux champs.
+   * 422 volume_ml : erreur sous le champ, fenêtre ouverte.
+   * 422 appointment_id / 404 : message, fermeture et rechargement. Réseau : message, fenêtre ouverte.
+   */
+  const handleRecordDonation = async (appointment, volumeMl) => {
+    if (actionLock.current) return;
+    actionLock.current = true;
+    setPending({ id: appointment.id, action: "don" });
+    setVolumeError(null);
+    try {
+      const { stock } = await recordDonation(appointment.id, volumeMl);
+      setAppointments((previous) =>
+        previous.map((item) =>
+          item.id === appointment.id
+            ? { ...item, status: "honore", can_record_donation: false }
+            : item,
+        ),
+      );
+      setRecording(null);
+      toast.success(donationToast(stock));
+    } catch (error) {
+      const code = error.response?.status;
+      const fieldErrors = validationErrors(error);
+      if (code === 422 && fieldErrors.volume_ml && !fieldErrors.appointment_id) {
+        setVolumeError(fieldErrors.volume_ml);
+      } else if (code === 422 || code === 404) {
+        toast.error(
+          code === 422
+            ? (fieldErrors.appointment_id ?? errorMessage(error))
+            : "Ce rendez-vous n'est plus disponible pour votre centre.",
+        );
+        setRecording(null);
+        reload();
+      } else {
+        toast.error(errorMessage(error));
+      }
+    } finally {
+      actionLock.current = false;
+      setPending(null);
+    }
+  };
+
   // D85 : compteurs sur TOUS les rendez-vous reçus (annulés compris)
   const counts = { en_attente: 0, confirme: 0, honore: 0, annule: 0 };
   for (const appointment of appointments) {
@@ -214,7 +285,7 @@ export default function CenterAppointments() {
     `${plural(appointments.length, "rendez-vous", "rendez-vous")} au total, annulés compris`,
     counts.en_attente > 0 && `${counts.en_attente} en attente`,
     counts.confirme > 0 && plural(counts.confirme, "confirmé", "confirmés"),
-    counts.honore > 0 && plural(counts.honore, "honoré", "honorés"),
+    counts.honore > 0 && plural(counts.honore, "don effectué", "dons effectués"),
     counts.annule > 0 && plural(counts.annule, "annulé", "annulés"),
   ]
     .filter(Boolean)
@@ -237,8 +308,8 @@ export default function CenterAppointments() {
         <h1 className="text-3xl font-bold text-ink-900 lg:text-4xl">Rendez-vous</h1>
         <p className="mt-2 text-ink-500">
           {user?.center?.name
-            ? `${user.center.name} · Confirmez ou annulez les rendez-vous des donneurs.`
-            : "Confirmez ou annulez les rendez-vous des donneurs."}
+            ? `${user.center.name} · Confirmez, annulez les rendez-vous et enregistrez les dons.`
+            : "Confirmez, annulez les rendez-vous et enregistrez les dons."}
         </p>
       </header>
 
@@ -364,6 +435,7 @@ export default function CenterAppointments() {
                         disabled={busy && pending?.id !== appointment.id}
                         onConfirm={handleConfirm}
                         onCancel={setCancelling}
+                        onRecordDonation={openRecording}
                       />
                     </StaggerItem>
                   ))}
@@ -379,6 +451,16 @@ export default function CenterAppointments() {
         loading={pending?.action === "annule"}
         onClose={() => setCancelling(null)}
         onConfirm={handleCancelConfirmed}
+      />
+
+      {/* US10 : remontée à chaque ouverture → volume de 450 ml par défaut */}
+      <RecordDonationModal
+        key={recording?.id ?? "none"}
+        appointment={recording}
+        loading={pending?.action === "don"}
+        serverError={volumeError}
+        onClose={closeRecording}
+        onConfirm={handleRecordDonation}
       />
     </div>
   );

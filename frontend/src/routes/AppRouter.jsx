@@ -34,6 +34,7 @@ import Needs from "../pages/public/Needs";
 import Register from "../pages/public/Register";
 
 import ProtectedRoute, { GuestRoute } from "./ProtectedRoute";
+import MyDonations from "../pages/donor/MyDonations";
 
 /**
  * Toutes les URL de l'application.
@@ -64,6 +65,7 @@ export default function AppRouter() {
           <Route path="/donneur/rendez-vous" element={<MyAppointments />} />
           <Route path="/donneur/reserver" element={<BookAppointment />} />
           <Route path="/donneur/notifications" element={<Notifications />} />
+          <Route path="/donneur/dons" element={<MyDonations />} />
         </Route>
       </Route>
 

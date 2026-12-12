@@ -15,7 +15,7 @@ const STATUSES = {
   en_attente: { label: "En attente", tone: "warn" },
   confirme: { label: "Confirmé", tone: "ok" },
   annule: { label: "Annulé", tone: "neutral" },
-  honore: { label: "Honoré", tone: "ok" },
+  honore: { label: "Don effectué", tone: "ok" },
 };
 
 // Couleurs de chaque famille
