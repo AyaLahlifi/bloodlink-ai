@@ -17,6 +17,7 @@ import DonorHome from "../pages/donor/DonorHome";
 import DonorProfile from "../pages/donor/DonorProfile";
 import MyAppointments from "../pages/donor/MyAppointments";
 import Notifications from "../pages/donor/Notifications";
+import MyDonations from "../pages/donor/MyDonations";
 
 import CenterAppointments from "../pages/manager/CenterAppointments";
 import Dashboard from "../pages/manager/Dashboard";
@@ -24,6 +25,7 @@ import Forecasts from "../pages/manager/Forecasts";
 import Requests from "../pages/manager/Requests";
 import Settings from "../pages/manager/Settings";
 import Stocks from "../pages/manager/Stocks";
+import Slots from "../pages/manager/Slots";
 
 import Placeholder from "../pages/Placeholder";
 import About from "../pages/public/About";
@@ -34,7 +36,6 @@ import Needs from "../pages/public/Needs";
 import Register from "../pages/public/Register";
 
 import ProtectedRoute, { GuestRoute } from "./ProtectedRoute";
-import MyDonations from "../pages/donor/MyDonations";
 
 /**
  * Toutes les URL de l'application.
@@ -43,7 +44,7 @@ import MyDonations from "../pages/donor/MyDonations";
 export default function AppRouter() {
   return (
     <Routes>
-      {/* Pages publiques : barre de navigation + pied de page */}
+      {/* Pages publiques */}
       <Route element={<PublicLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/a-propos" element={<About />} />
@@ -57,7 +58,7 @@ export default function AppRouter() {
         </Route>
       </Route>
 
-      {/* Donneur : barre du donneur + pied de page (D2, D11, D13) */}
+      {/* Donneur */}
       <Route element={<ProtectedRoute roles={[ROLES.donor]} />}>
         <Route element={<DonorLayout />}>
           <Route path="/donneur" element={<DonorHome />} />
@@ -69,7 +70,7 @@ export default function AppRouter() {
         </Route>
       </Route>
 
-      {/* Responsable de centre : Sidebar + Topbar + barre d'onglets mobile */}
+      {/* Responsable de centre */}
       <Route element={<ProtectedRoute roles={[ROLES.manager]} />}>
         <Route element={<ManagerLayout />}>
           <Route path="/responsable" element={<Dashboard />} />
@@ -80,25 +81,26 @@ export default function AppRouter() {
             element={<CenterAppointments />}
           />
           <Route path="/responsable/previsions" element={<Forecasts />} />
+          <Route path="/responsable/creneaux" element={<Slots />} />
           <Route path="/responsable/parametres" element={<Settings />} />
         </Route>
       </Route>
 
-      {/* Personnel médical : même cadre que le responsable */}
+      {/* Personnel médical */}
       <Route element={<ProtectedRoute roles={[ROLES.staff]} />}>
         <Route element={<ManagerLayout items={STAFF_NAV} sectionTitle={null} />}>
           <Route path="/personnel" element={<CenterAppointments />} />
         </Route>
       </Route>
 
-      {/* Admin : cadre dédié */}
+      {/* Admin */}
       <Route element={<ProtectedRoute roles={[ROLES.admin]} />}>
         <Route element={<AdminLayout />}>
           <Route path="/admin" element={<Users />} />
         </Route>
       </Route>
 
-      {/* Vitrine des composants : seulement pendant le développement */}
+      {/* Développement */}
       {import.meta.env.DEV && <Route path="/dev/ui" element={<DevUi />} />}
 
       <Route path="*" element={<Placeholder title="Page introuvable" />} />
