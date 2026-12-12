@@ -1,4 +1,3 @@
-
 import {
   Bell,
   CalendarDays,
@@ -7,6 +6,7 @@ import {
   Droplets,
   House,
   LayoutGrid,
+  Megaphone,
   Settings,
   Sparkles,
   Users,
@@ -53,6 +53,13 @@ export const MANAGER_NAV = [
     short: "Créneaux",
     icon: Clock,
     mobile: true,
+  },
+  {
+    to: "/responsable/campagnes",
+    label: "Campagnes",
+    short: "Campagnes",
+    icon: Megaphone,
+    mobile: false,
   },
   {
     to: "/responsable/previsions",
