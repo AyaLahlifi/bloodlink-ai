@@ -20,6 +20,7 @@ const COLUMNS = [
   "Publiée le",
   "Échéance",
   "Donneurs alertés",
+  "Réservations",
   "Statut",
   "Action",
 ];
@@ -29,6 +30,7 @@ const openLabel = (n) => (n > 1 ? `${n} demandes ouvertes` : `${n} demande ouver
 /**
  * Tableau des demandes en cours du centre (desktop, D38).
  * Affiche les données de GET /needs telles quelles ; le statut vient de Laravel.
+ * Donneurs alertés = notified_count ; Réservations (N3) = bookings_count (rendez-vous non annulés).
  * - needs : demandes renvoyées par l'API
  * - syncedAt : heure du dernier chargement réussi
  * - onCloseNeed(need) : ouvre la fenêtre de clôture (D41)
@@ -87,6 +89,10 @@ export default function NeedTable({ needs, syncedAt, onCloseNeed, className = ""
                   {formatDayTime(need.deadline_at)}
                 </td>
                 <td className="px-5 py-4 text-sm text-ink-900">{need.notified_count}</td>
+                {/* N3 : réservations reçues (rendez-vous non annulés) ; « — » si la valeur manque */}
+                <td className="px-5 py-4 text-sm text-ink-900">
+                  {typeof need.bookings_count === "number" ? need.bookings_count : "—"}
+                </td>
                 <td className="px-5 py-4">
                   <StatusChip status={need.status} />
                 </td>
