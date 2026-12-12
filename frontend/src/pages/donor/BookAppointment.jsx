@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { CalendarSearch, CalendarX, MapPin, SearchX, WifiOff } from "lucide-react";
+import { CalendarSearch, CalendarX, Megaphone, MapPin, SearchX, WifiOff } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { getMyAppointments, getSlots } from "../../api/appointments";
+import { getCampaigns } from "../../api/campaigns";
 import { getNeeds } from "../../api/needs";
 import AppointmentCard from "../../components/donor/AppointmentCard";
 import ConfirmBookingModal from "../../components/donor/ConfirmBookingModal";
@@ -25,11 +26,27 @@ const LONG_DATE = new Intl.DateTimeFormat("fr-FR", {
   month: "long",
 });
 
-/** ?besoin=ID : seulement un entier positif ; sinon null (rien d'invalide n'est envoyé à Laravel). */
-function parseNeedId(raw) {
+// « 18 décembre 2026 » (dates d'une campagne)
+const CAMPAIGN_DATE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
+/** ?besoin=ID ou ?campagne=ID : seulement un entier positif ; sinon null (rien d'invalide n'est envoyé à Laravel). */
+function parseId(raw) {
   if (raw === null || !/^\d+$/.test(raw)) return null;
   const id = Number(raw);
   return id > 0 ? id : null;
+}
+
+/** « AAAA-MM-JJ » → « 18 décembre 2026 », lu en heure locale ; la valeur brute si elle est mal formée. */
+function campaignDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
+  if (!match) return value ?? "";
+  return CAMPAIGN_DATE.format(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+}
+
+/** « Le 18 décembre 2026 » ou « Du 18 décembre 2026 au 20 décembre 2026 ». */
+function campaignPeriod(campaign) {
+  if (campaign.starts_on === campaign.ends_on) return `Le ${campaignDate(campaign.starts_on)}`;
+  return `Du ${campaignDate(campaign.starts_on)} au ${campaignDate(campaign.ends_on)}`;
 }
 
 /**
@@ -79,9 +96,12 @@ function BookingSkeleton() {
 }
 
 /**
- * Réserver un créneau (US6) : /donneur/reserver et /donneur/reserver?besoin=ID.
+ * Réserver un créneau (US6) : /donneur/reserver, /donneur/reserver?besoin=ID et /donneur/reserver?campagne=ID (T7).
  * - D74 : un rendez-vous à venir actif → affiché à la place des créneaux.
  * - D76 : la demande liée est cherchée dans getNeeds() (toutes les demandes ouvertes, sans pagination).
+ * - T7 : la campagne est cherchée dans getCampaigns() (route publique : campagnes en cours ou à venir),
+ *   puis GET /slots?campaign_id=ID ne renvoie que ses créneaux. D5 : si l'URL contient aussi ?besoin=,
+ *   c'est la demande qui l'emporte (comportement existant conservé).
  * - D71 : créneaux groupés par centre, ceux de la ville du donneur (user.city) en premier, filtre par centre.
  * - D75 / D78 : créneaux complets grisés ; un clic sur un horaire libre ouvre la confirmation.
  * Aucun centre ni créneau inventé : tout vient de GET /slots.
@@ -91,14 +111,20 @@ export default function BookAppointment() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const rawNeed = searchParams.get("besoin");
-  const needId = parseNeedId(rawNeed);
+  const needId = parseId(rawNeed);
   const needRequested = rawNeed !== null;
+  // D5 : ?campagne= n'est lu que sans ?besoin=
+  const rawCampaign = needRequested ? null : searchParams.get("campagne");
+  const campaignId = parseId(rawCampaign);
+  const campaignRequested = rawCampaign !== null;
 
   const [status, setStatus] = useState("loading");
   const [slots, setSlots] = useState([]);
   const [upcoming, setUpcoming] = useState(null); // rendez-vous à venir actif (D74), ou null
   const [need, setNeed] = useState(null);
   const [needMissing, setNeedMissing] = useState(false);
+  const [campaign, setCampaign] = useState(null);
+  const [campaignMissing, setCampaignMissing] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState(null); // créneau choisi, ou null
   const [centerFilter, setCenterFilter] = useState("all");
@@ -107,24 +133,30 @@ export default function BookAppointment() {
     let active = true;
 
     async function load() {
-      // 1. Ses rendez-vous (tableau, D74) et, si besoin, les demandes ouvertes (tableau, D76)
-      const [appointments, openNeeds] = await Promise.all([
+      // 1. Ses rendez-vous (D74) et, si besoin, les demandes ouvertes (D76) ou les campagnes (T7)
+      const [appointments, openNeeds, openCampaigns] = await Promise.all([
         getMyAppointments(),
         needId !== null ? getNeeds() : Promise.resolve(null),
+        campaignId !== null ? getCampaigns() : Promise.resolve(null),
       ]);
       const foundNeed = openNeeds?.find((item) => item.id === needId) ?? null;
       const missing = needRequested && foundNeed === null;
+      const foundCampaign = openCampaigns?.find((item) => item.id === campaignId) ?? null;
+      const missingCampaign = campaignRequested && foundCampaign === null;
 
-      // 2. Les créneaux : pas d'appel si la demande n'est plus disponible
-      const slotList = missing
-        ? []
-        : await getSlots(foundNeed ? { blood_request_id: foundNeed.id } : {});
+      // 2. Les créneaux : pas d'appel si la demande ou la campagne n'est plus disponible
+      let filters = {};
+      if (foundNeed) filters = { blood_request_id: foundNeed.id };
+      else if (foundCampaign) filters = { campaign_id: foundCampaign.id };
+      const slotList = missing || missingCampaign ? [] : await getSlots(filters);
 
       if (!active) return;
       setUpcoming(appointments.find((appointment) => isUpcomingAppointment(appointment)) ?? null);
       setNeed(foundNeed);
       setNeedMissing(missing);
-      setSlots(slotList);
+      setCampaign(foundCampaign);
+      setCampaignMissing(missingCampaign);
+      setSlots(Array.isArray(slotList) ? slotList : []);
       setStatus("success");
     }
 
@@ -135,9 +167,9 @@ export default function BookAppointment() {
     return () => {
       active = false;
     };
-  }, [attempt, needId, needRequested]);
+  }, [attempt, needId, needRequested, campaignId, campaignRequested]);
 
-  // Rechargement depuis Laravel ; ?besoin= reste dans l'URL : le contexte de la demande est conservé
+  // Rechargement depuis Laravel ; ?besoin= / ?campagne= restent dans l'URL : le contexte est conservé
   const reload = () => {
     setStatus("loading");
     setCenterFilter("all");
@@ -213,7 +245,18 @@ export default function BookAppointment() {
         />
       )}
 
-      {loaded && !upcoming && !needMissing && (
+      {/* T7 : la campagne demandée n'est plus disponible (terminée, supprimée ou lien invalide) */}
+      {loaded && !upcoming && !needMissing && campaignMissing && (
+        <EmptyState
+          icon={SearchX}
+          title="Cette campagne n'est plus disponible"
+          description="Elle est peut-être terminée ou a été supprimée. Vous pouvez réserver un créneau dans un centre."
+          actionLabel="Voir tous les créneaux"
+          onAction={showAllSlots}
+        />
+      )}
+
+      {loaded && !upcoming && !needMissing && !campaignMissing && (
         <>
           {/* Résumé de la demande liée */}
           {need && (
@@ -238,12 +281,39 @@ export default function BookAppointment() {
             </Card>
           )}
 
+          {/* T7 : résumé de la campagne choisie */}
+          {campaign && (
+            <Card as="section" aria-labelledby="campaign-title" className=" space-y-2">
+              <p className="text-sm font-medium text-ink-500">Vous participez à la campagne</p>
+              <h2
+                id="campaign-title"
+                className="flex items-start gap-2 text-lg font-semibold text-ink-900"
+              >
+                <Megaphone aria-hidden="true" className="mt-1 size-4 shrink-0 text-blood-600" />
+                {campaign.title}
+              </h2>
+              <p className="text-sm text-ink-500">
+                {campaignPeriod(campaign)}
+                {campaign.location ? ` · ${campaign.location}` : ""}
+                {campaign.center?.name ? ` · ${campaign.center.name}` : ""}
+              </p>
+            </Card>
+          )}
+
           {groups.length === 0 ? (
             need ? (
               <EmptyState
                 icon={CalendarX}
                 title="Aucun créneau avant la date limite de cette demande"
                 description="Le centre n'a pas de créneau disponible d'ici là. Vous pouvez consulter les créneaux de tous les centres."
+                actionLabel="Voir tous les créneaux"
+                onAction={showAllSlots}
+              />
+            ) : campaign ? (
+              <EmptyState
+                icon={CalendarX}
+                title="Pas encore de créneau pour cette campagne"
+                description="Le centre n'a pas encore ouvert de créneau pour cette collecte. Vous pouvez consulter les créneaux de tous les centres."
                 actionLabel="Voir tous les créneaux"
                 onAction={showAllSlots}
               />
