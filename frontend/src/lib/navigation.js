@@ -1,6 +1,7 @@
 
 import {
   Bell,
+  Building2,
   CalendarDays,
   ClipboardList,
   Droplet,
@@ -97,6 +98,13 @@ export const ADMIN_NAV = [
     short: "Comptes",
     icon: Users,
     end: true,
+    mobile: true,
+  },
+  {
+    to: "/admin/centres",
+    label: "Centres",
+    short: "Centres",
+    icon: Building2,
     mobile: true,
   },
 ];
