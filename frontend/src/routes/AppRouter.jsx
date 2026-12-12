@@ -1,4 +1,3 @@
-
 import { Route, Routes } from "react-router-dom";
 
 import AdminLayout from "../layouts/AdminLayout";
@@ -20,6 +19,7 @@ import Notifications from "../pages/donor/Notifications";
 import MyDonations from "../pages/donor/MyDonations";
 
 import CenterAppointments from "../pages/manager/CenterAppointments";
+import CampaignsManager from "../pages/manager/Campaigns";
 import Dashboard from "../pages/manager/Dashboard";
 import Forecasts from "../pages/manager/Forecasts";
 import Requests from "../pages/manager/Requests";
@@ -82,6 +82,10 @@ export default function AppRouter() {
           />
           <Route path="/responsable/previsions" element={<Forecasts />} />
           <Route path="/responsable/creneaux" element={<Slots />} />
+          <Route
+            path="/responsable/campagnes"
+            element={<CampaignsManager />}
+          />
           <Route path="/responsable/parametres" element={<Settings />} />
         </Route>
       </Route>
