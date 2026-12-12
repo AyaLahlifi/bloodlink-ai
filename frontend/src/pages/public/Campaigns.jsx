@@ -18,6 +18,9 @@ function todayParam(date) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** T7 : page de réservation filtrée sur une campagne. */
+const bookingUrl = (campaign) => `/donneur/reserver?campagne=${campaign.id}`;
+
 /** Squelettes pendant le chargement. */
 function CampaignsSkeleton() {
   return (
@@ -43,8 +46,11 @@ function CampaignsSkeleton() {
  * Campagnes de collecte (page publique) : /campagnes.
  * Données : GET /campaigns (route publique, campagnes en cours ou à venir). Aucune donnée inventée :
  * si l'API ne répond pas, la page affiche l'état d'erreur.
- * « Participer » (même règle que les besoins de l'accueil, UrgentNeeds) :
- * visiteur → connexion ; donneur → réservation d'un créneau ; autres rôles → pas de bouton.
+ * « Participer » (T7) :
+ * - visiteur → connexion, avec retour prévu vers les créneaux de la campagne (state.from, lu par Login) ;
+ *   si le compte connecté n'est pas un donneur, ProtectedRoute le renvoie vers son propre espace ;
+ * - donneur → réservation d'un créneau de la campagne (/donneur/reserver?campagne=ID) ;
+ * - autres rôles → pas de bouton.
  */
 export default function Campaigns() {
   const { user } = useAuth();
@@ -84,8 +90,11 @@ export default function Campaigns() {
   };
 
   let onParticipate;
-  if (!user) onParticipate = () => navigate("/login");
-  else if (user.role === ROLES.donor) onParticipate = () => navigate("/donneur/reserver");
+  if (!user) {
+    onParticipate = (campaign) => navigate("/login", { state: { from: bookingUrl(campaign) } });
+  } else if (user.role === ROLES.donor) {
+    onParticipate = (campaign) => navigate(bookingUrl(campaign));
+  }
 
   return (
     <main>
