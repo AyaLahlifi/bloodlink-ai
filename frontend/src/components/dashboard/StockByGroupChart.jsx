@@ -1,5 +1,7 @@
 
+import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useReducedMotion } from "motion/react";
 import {
   Bar,
@@ -22,12 +24,10 @@ const groupLabel = (group) => group.replace("-", "−");
 
 /**
  * Graphique « Stocks par groupe sanguin ».
- *
- * stocks : tableau renvoyé par GET /stocks.
- * La couleur dépend uniquement du level fourni par Laravel.
  */
 export default function StockByGroupChart({ stocks, className = "" }) {
   const reduceMotion = useReducedMotion();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const data = stocks.map((stock) => ({
     group: groupLabel(stock.blood_group),
@@ -43,7 +43,6 @@ export default function StockByGroupChart({ stocks, className = "" }) {
 
   const groups = stocks.length;
 
-  // Résumé accessible aux lecteurs d'écran
   const summary = data
     .map(
       (item) =>
@@ -72,11 +71,35 @@ export default function StockByGroupChart({ stocks, className = "" }) {
           </p>
         </div>
 
-        {/* Icône décorative */}
-        <MoreHorizontal
-          aria-hidden="true"
-          className="size-5 shrink-0 text-ink-500"
-        />
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="Options des stocks"
+            aria-expanded={menuOpen}
+            aria-controls="stock-chart-menu"
+            onClick={() => setMenuOpen((open) => !open)}
+            className="inline-flex size-9 items-center justify-center rounded-lg text-ink-500 transition hover:bg-surface-muted hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blood-600"
+          >
+            <MoreHorizontal aria-hidden="true" className="size-5" />
+          </button>
+
+          {menuOpen && (
+            <div
+              id="stock-chart-menu"
+              role="menu"
+              className="absolute right-0 top-full z-20 mt-2 min-w-48 rounded-xl border border-line bg-white p-1.5 shadow-lg"
+            >
+              <Link
+                to="/responsable/stocks"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center rounded-lg px-3 py-2.5 text-sm font-medium text-ink-700 transition hover:bg-surface-muted hover:text-ink-900 focus-visible:bg-surface-muted focus-visible:outline-none"
+              >
+                Voir tous les stocks
+              </Link>
+            </div>
+          )}
+        </div>
       </div>
 
       <div
@@ -89,10 +112,7 @@ export default function StockByGroupChart({ stocks, className = "" }) {
             data={data}
             margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
           >
-            <CartesianGrid
-              vertical={false}
-              stroke={COLOR_GRID}
-            />
+            <CartesianGrid vertical={false} stroke={COLOR_GRID} />
 
             <XAxis
               dataKey="group"
@@ -127,7 +147,6 @@ export default function StockByGroupChart({ stocks, className = "" }) {
         </ResponsiveContainer>
       </div>
 
-      {/* Légende */}
       <div
         aria-hidden="true"
         className="mt-4 flex flex-wrap gap-5 text-sm text-ink-500"
