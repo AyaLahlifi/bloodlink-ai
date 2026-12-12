@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Building2,
   Droplet,
@@ -9,8 +9,12 @@ import {
   Users as UsersIcon,
   WifiOff,
 } from "lucide-react";
+import { toast } from "sonner";
 
+import { createCenter } from "../../api/centers";
+import { errorMessage, validationErrors } from "../../api/client";
 import { getUsers } from "../../api/users";
+import AddCenterModal from "../../components/admin/AddCenterModal";
 import DeleteUserModal from "../../components/admin/DeleteUserModal";
 import EditRoleModal from "../../components/admin/EditRoleModal";
 import RoleFilter from "../../components/admin/RoleFilter";
@@ -160,10 +164,17 @@ export default function Users() {
   // Recherche
   const [query, setQuery] = useState("");
 
-  // Fenêtres
+  // Fenêtres existantes
   const [viewing, setViewing] = useState(null);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+
+  // T8 : ajout d'un centre
+  const [addingCenter, setAddingCenter] = useState(false);
+  const [centerFormKey, setCenterFormKey] = useState(0);
+  const [centerErrors, setCenterErrors] = useState({});
+  const [savingCenter, setSavingCenter] = useState(false);
+  const centerLock = useRef(false);
 
   // Chargement des statistiques
   useEffect(() => {
@@ -249,6 +260,45 @@ export default function Users() {
     retryStats();
   };
 
+  // T8 : ouverture et fermeture de la fenêtre
+  const openAddCenter = () => {
+    setCenterFormKey((n) => n + 1);
+    setCenterErrors({});
+    setAddingCenter(true);
+  };
+
+  const closeAddCenter = () => {
+    setCenterErrors({});
+    setAddingCenter(false);
+  };
+
+  // T8 : création d'un centre
+  async function handleCreateCenter(data) {
+    if (centerLock.current) return;
+
+    centerLock.current = true;
+    setSavingCenter(true);
+    setCenterErrors({});
+
+    try {
+      const center = await createCenter(data);
+
+      toast.success(`Centre ajouté : ${center.name} (${center.city})`);
+      setAddingCenter(false);
+    } catch (error) {
+      const fieldErrors = validationErrors(error);
+
+      if (Object.keys(fieldErrors).length > 0) {
+        setCenterErrors(fieldErrors);
+      } else {
+        toast.error(errorMessage(error));
+      }
+    } finally {
+      centerLock.current = false;
+      setSavingCenter(false);
+    }
+  }
+
   const changeRole = (nextRole) => {
     if (nextRole === role) return;
 
@@ -281,14 +331,21 @@ export default function Users() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold text-ink-900 lg:text-4xl">
-          Gestion des comptes
-        </h1>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-ink-900 lg:text-4xl">
+            Gestion des comptes
+          </h1>
 
-        <p className="mt-2 text-ink-500">
-          Attribuez les rôles et gérez les accès à BloodLink.
-        </p>
+          <p className="mt-2 text-ink-500">
+            Attribuez les rôles et gérez les accès à BloodLink.
+          </p>
+        </div>
+
+        {/* T8 : ajout d'un centre */}
+        <Button icon={Building2} onClick={openAddCenter} disabled={savingCenter}>
+          Ajouter un centre
+        </Button>
       </header>
 
       {/* Statistiques */}
@@ -471,6 +528,16 @@ export default function Users() {
         onClose={() => setDeleting(null)}
         onDeleted={handleDeleted}
         onNotFound={handleNotFound}
+      />
+
+      {/* T8 : ajout d'un centre */}
+      <AddCenterModal
+        key={centerFormKey}
+        open={addingCenter}
+        loading={savingCenter}
+        serverErrors={centerErrors}
+        onSubmit={handleCreateCenter}
+        onClose={closeAddCenter}
       />
     </div>
   );
