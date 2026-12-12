@@ -1,11 +1,12 @@
 
- // Liens de navigation de chaque espace, lus par la Sidebar (desktop) et la MobileTabBar (mobile).
+// Liens de navigation de chaque espace, lus par la Sidebar (desktop) et la MobileTabBar (mobile).
 // Une seule liste par espace : un lien se modifie ici, à un seul endroit.
 
 import {
   Bell,
   CalendarDays,
   ClipboardList,
+  Droplet,
   Droplets,
   House,
   LayoutGrid,
@@ -43,7 +44,7 @@ export const ADMIN_NAV = [
   { to: "/admin", label: "Comptes", short: "Comptes", icon: Users, end: true, mobile: true },
 ];
 
-/** Donneur (US5 : notifications, US6 : rendez-vous). */
+/** Donneur (US5 : notifications, US6 : rendez-vous, US10 : dons). */
 export const DONOR_NAV = [
   {
     to: "/donneur",
@@ -65,6 +66,13 @@ export const DONOR_NAV = [
     label: "Mes rendez-vous",
     short: "RDV",
     icon: CalendarDays,
+    mobile: true,
+  },
+  {
+    to: "/donneur/dons",
+    label: "Mes dons",
+    short: "Dons",
+    icon: Droplet,
     mobile: true,
   },
   {
