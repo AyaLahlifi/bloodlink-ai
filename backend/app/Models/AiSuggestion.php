@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AiSuggestionStatus;
 use App\Enums\AiSuggestionType;
+use App\Enums\Urgency;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'center_id', 'reviewed_by', 'blood_request_id', 'demand_forecast_id',
     'type', 'alert_text', 'proposed_actions', 'priority', 'status',
+    'suggested_quantity', 'suggested_urgency',
 ])]
 class AiSuggestion extends Model
 {
@@ -27,6 +29,7 @@ class AiSuggestion extends Model
             'type' => AiSuggestionType::class,
             'status' => AiSuggestionStatus::class,
             'proposed_actions' => 'array',
+            'suggested_urgency' => Urgency::class,
         ];
     }
 

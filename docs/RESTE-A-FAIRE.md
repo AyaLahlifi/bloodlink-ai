@@ -24,6 +24,7 @@ Aya peut enchaîner T1 → T3 → T5 → T7 pendant que Fati fait l'écran de la
 | P1       | T7 · « Participer » à une campagne → vraie réservation (US6)        | Aya + Fati | T3, T5    | [ ] back fait (#45), front à faire |
 | P1       | N3 · Réponses aux alertes (nombre de réservations par demande)      | Aya + Fati | —         | [ ] back fait (PR #46), front à faire |
 | P2       | T8 · Ajouter un centre (admin)                                      | Aya + Fati | T1        | [ ] back fait (PR #47), front à faire |
+| P2       | N4 · Valider une suggestion IA → demande pré-remplie                | Aya + Fati | —         | [ ] back fait (PR #…), front à faire |
 | P3       | T9 · Règles d'éligibilité modifiables                               | —          | —         | évolution                    |
 | P3       | T10 · Groupe sanguin vérifié lors du don                            | —          | —         | évolution                    |
 
@@ -150,6 +151,22 @@ Routes dans le groupe `role:responsable` :
 - **Front (Fati)** : ⏳ à faire. Bouton « Ajouter un centre » dans l'espace admin, avec une `Modal` (Nom, Ville en liste issue de `GET /cities`, Adresse facultative). Toast « Centre ajouté » ; le nouveau centre apparaît aussitôt dans le choix du centre de « Modifier le rôle » (T2).
 
 > **Claude Code** : « Fais la partie front de T8 de docs/RESTE-A-FAIRE.md. »
+
+### N4 · Valider une suggestion IA → demande pré-remplie — Aya + Fati
+
+But : quand le responsable **valide** une suggestion « risque de pénurie » du tableau de bord, il arrive sur le formulaire « Publier un besoin » déjà rempli, avec un message rédigé par l'IA. Il relit, modifie s'il veut, puis publie (ou ne publie pas). L'IA propose, le responsable décide.
+
+- **Back (Aya)** : ✅ fait (PR #…).
+  - `GET /ai/suggestions` (et la réponse de `PATCH /ai/suggestions/{id}`) renvoie `suggested_need: {blood_group, quantity, urgency}` pour un risque de pénurie (`null` pour un message d'alerte) : `quantity` = poches qui manqueront, `urgency` = `24h` (risque demain), `48h` (dans 2 jours) ou `72h` (plus tard).
+  - `POST /needs` accepte `ai_suggestion_id` (facultatif) : la suggestion validée est reliée à la demande publiée (`blood_request_id`). 422 si elle n'est pas validée, vient d'un autre centre ou a déjà servi.
+  - Tests dans `ForecastTest.php`, doc dans `docs/API.md`.
+- **Front (Fati)** : ⏳ à faire.
+  1. `AiSuggestions.jsx` : après un « Valider » réussi d'une suggestion qui a `suggested_need`, aller sur `/responsable/stocks#publier-demande` avec `navigate(..., { state: { fromSuggestion: { id, ...suggested_need } } })`. Pour « Rejeter », rien ne change.
+  2. `Stocks.jsx` : lire `location.state?.fromSuggestion` et le passer à `<PublishNeedForm initialNeed={...} />`. Le défilement vers `#publier-demande` existe déjà. Vider le `state` après lecture (`navigate(location.pathname + location.hash, { replace: true, state: null })`) pour qu'un rafraîchissement de la page ne re-remplisse pas le formulaire.
+  3. `PublishNeedForm.jsx` : nouvelle prop facultative `initialNeed`. Si elle est présente : remplir `blood_group`, `quantity`, `urgency` ; lancer **une fois** la génération du message IA (la même fonction que le bouton IA) ; afficher un bandeau « Pré-rempli depuis la suggestion de l'IA : vérifiez avant de publier » avec un bouton « Annuler » qui vide le formulaire. À la publication, envoyer `ai_suggestion_id: initialNeed.id` dans `createNeed`. Le responsable peut tout modifier avant de publier.
+  4. Si Gemini ne répond pas, le texte de secours s'affiche comme aujourd'hui (rien de spécial à faire).
+
+> **Claude Code** : « Fais la partie front de N4 de docs/RESTE-A-FAIRE.md. »
 
 ---
 

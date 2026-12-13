@@ -6,11 +6,14 @@ use App\Jobs\NotifyEligibleDonors;
 use App\Services\EligibilityService;
 use Illuminate\Support\Carbon;
 
+use App\Enums\AiSuggestionStatus;
+use App\Enums\AiSuggestionType;
 use App\Enums\BloodGroup;
 use App\Enums\BloodRequestStatus;
 use App\Enums\Urgency;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BloodRequestResource;
+use App\Models\AiSuggestion;
 use App\Models\BloodRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -64,6 +67,14 @@ class NeedController extends Controller
             'deadline_at' => ['sometimes', 'nullable', 'date', 'after:now'],
             'city' => ['sometimes', 'nullable', 'string', 'max:100'],
             'message' => ['sometimes', 'nullable', 'string', 'max:500'],
+            // Facultatif : demande publiée depuis une suggestion « risque de pénurie » validée de ce centre, pas encore utilisée
+            'ai_suggestion_id' => ['sometimes', 'nullable', 'integer', Rule::exists('ai_suggestions', 'id')
+                ->where('center_id', $center->id)
+                ->where('type', AiSuggestionType::ShortageRisk->value)
+                ->where('status', AiSuggestionStatus::Validated->value)
+                ->whereNull('blood_request_id')],
+        ], [
+            'ai_suggestion_id.exists' => 'Cette suggestion de l\'IA n\'est pas validée ou a déjà servi pour une demande.',
         ]);
 
         $need = BloodRequest::create([
@@ -80,7 +91,12 @@ class NeedController extends Controller
             'notified_count' => 0,
         ]);
 
-                // US12 : alerte les donneurs éligibles (immédiat avec QUEUE_CONNECTION=sync)
+        // Traçabilité : la suggestion de l'IA garde la demande qu'elle a fait publier
+        if (isset($data['ai_suggestion_id'])) {
+            AiSuggestion::whereKey($data['ai_suggestion_id'])->whereNull('blood_request_id')->update(['blood_request_id' => $need->id]);
+        }
+
+        // US12 : alerte les donneurs éligibles (immédiat avec QUEUE_CONNECTION=sync)
         NotifyEligibleDonors::dispatch($need);
 
             return (new BloodRequestResource($need->refresh()->load('center')->loadCount('bookings')))->response()->setStatusCode(201);

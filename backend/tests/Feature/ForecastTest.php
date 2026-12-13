@@ -287,3 +287,79 @@ test('un responsable ne peut pas traiter la suggestion d\'un autre centre', func
     $this->patchJson("/api/ai/suggestions/{$other->id}", ['status' => 'validee'])->assertNotFound();
     expect($other->refresh()->status)->toBe(AiSuggestionStatus::Pending);
 });
+// --- Suggestion « risque de pénurie » → formulaire « Publier un besoin » pré-rempli ---
+
+test('le risque de pénurie propose les poches manquantes et une urgence selon le jour du risque', function (int $stock, array $upper, int $quantity, string $urgency) {
+    demandHistory($this->center, BloodGroup::OPositive, [6, 6, 6, 6, 6, 6, 6]);
+    Stock::factory()->create(['center_id' => $this->center->id, 'blood_group' => BloodGroup::OPositive, 'quantity' => $stock]);
+    timesfmReply(['O+' => [6, 6, 6]], ['O+' => $upper]);
+
+    app(ForecastService::class)->generateForCenter($this->center);
+
+    $suggestion = AiSuggestion::sole();
+    expect($suggestion->suggested_quantity)->toBe($quantity)
+        ->and($suggestion->suggested_urgency->value)->toBe($urgency);
+})->with([
+    'demain' => [0, [8, 8, 8], 8, '24h'],                // 8 > 0 dès le 1er jour
+    'dans 2 jours' => [10, [8, 9, 9.5], 7, '48h'],        // 8 + 9 = 17 → 7 de plus que le stock
+    'dans 3 jours' => [20, [8, 8, 8.4], 5, '72h'],        // 24,4 → arrondi au-dessus : 5
+]);
+
+test('l\'API renvoie la demande proposée pour un risque de pénurie, et rien pour un message d\'alerte', function () {
+    shortageSuggestion($this->center, BloodGroup::ONegative, ['suggested_quantity' => 3, 'suggested_urgency' => '48h']);
+    AiSuggestion::create([
+        'center_id' => $this->center->id,
+        'type' => AiSuggestionType::AlertMessage,
+        'alert_text' => 'Brouillon de message.',
+        'status' => AiSuggestionStatus::Pending,
+    ]);
+    Sanctum::actingAs($this->manager);
+
+    $this->getJson('/api/ai/suggestions?type=risque_penurie')
+        ->assertOk()
+        ->assertJsonPath('0.suggested_need', ['blood_group' => 'O-', 'quantity' => 3, 'urgency' => '48h'])
+        ->assertJsonPath('0.blood_request_id', null);
+
+    $this->getJson('/api/ai/suggestions?type=message_alerte')
+        ->assertOk()
+        ->assertJsonPath('0.suggested_need', null);
+});
+
+test('une demande publiée depuis une suggestion validée est reliée à cette suggestion', function () {
+    $suggestion = shortageSuggestion($this->center, BloodGroup::ONegative, [
+        'status' => AiSuggestionStatus::Validated, 'suggested_quantity' => 3, 'suggested_urgency' => '48h',
+    ]);
+    Sanctum::actingAs($this->manager);
+
+    $needId = $this->postJson('/api/needs', [
+        'blood_group' => 'O-', 'quantity' => 3, 'urgency' => '48h', 'ai_suggestion_id' => $suggestion->id,
+    ])->assertCreated()->json('id');
+
+    expect($suggestion->refresh()->blood_request_id)->toBe($needId);
+
+    // La même suggestion ne peut pas servir deux fois
+    $this->postJson('/api/needs', ['blood_group' => 'O-', 'quantity' => 3, 'urgency' => '48h', 'ai_suggestion_id' => $suggestion->id])
+        ->assertJsonValidationErrors('ai_suggestion_id');
+
+    // Sans suggestion, la publication marche comme avant
+    $this->postJson('/api/needs', ['blood_group' => 'O-', 'quantity' => 2, 'urgency' => '24h'])->assertCreated();
+});
+
+test('une suggestion en attente, d\'un autre centre ou de type message ne peut pas être reliée', function () {
+    $pending = shortageSuggestion($this->center);
+    $otherCenter = shortageSuggestion(Center::factory()->create(), BloodGroup::OPositive, ['status' => AiSuggestionStatus::Validated]);
+    $message = AiSuggestion::create([
+        'center_id' => $this->center->id,
+        'type' => AiSuggestionType::AlertMessage,
+        'alert_text' => 'Brouillon de message.',
+        'status' => AiSuggestionStatus::Validated,
+    ]);
+    Sanctum::actingAs($this->manager);
+
+    foreach ([$pending, $otherCenter, $message] as $suggestion) {
+        $this->postJson('/api/needs', ['blood_group' => 'O+', 'quantity' => 2, 'urgency' => '24h', 'ai_suggestion_id' => $suggestion->id])
+            ->assertJsonValidationErrors(['ai_suggestion_id' => 'pas validée ou a déjà servi']);
+    }
+
+    expect(BloodRequest::count())->toBe(0);
+});

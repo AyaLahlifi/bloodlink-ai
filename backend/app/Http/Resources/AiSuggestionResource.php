@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\AiSuggestionType;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,6 +23,16 @@ class AiSuggestionResource extends JsonResource
             'alert_text' => $this->alert_text,
             'proposed_actions' => $this->proposed_actions ?? [],
             'priority' => $this->priority,
+            // Risque de pénurie : valeurs pour pré-remplir « Publier un besoin » (null pour un message d'alerte US8)
+            'suggested_need' => $this->type === AiSuggestionType::ShortageRisk && $this->suggested_quantity !== null
+                ? [
+                    'blood_group' => $this->demandForecast?->blood_group,
+                    'quantity' => $this->suggested_quantity,
+                    'urgency' => $this->suggested_urgency,
+                ]
+                : null,
+            // Demande publiée à partir de cette suggestion, ou null
+            'blood_request_id' => $this->blood_request_id,
             'status' => $this->status,
             'reviewed_by' => $this->reviewed_by,
             'created_at' => $this->created_at,
