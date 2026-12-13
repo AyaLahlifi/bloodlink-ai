@@ -101,8 +101,13 @@ class AuthController extends Controller
      */
     private function tokenResponse(User $user, int $status = 200): JsonResponse
     {
+        // Durée selon le rôle : 7 jours pour un donneur, 8 h pour le personnel et l'admin
+        $hours = config('bloodlink.token_lifetime_hours')[$user->role->value];
+        $token = $user->createToken('api', ['*'], now()->addHours($hours));
+
         return response()->json([
-            'token' => $user->createToken('api')->plainTextToken,
+            'token' => $token->plainTextToken,
+            'expires_at' => $token->accessToken->expires_at,
             'user' => new UserResource($user->load(['donorProfile', 'center'])),
         ], $status);
     }

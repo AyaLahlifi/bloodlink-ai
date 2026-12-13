@@ -31,4 +31,13 @@ return [
             'AB+' => ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'],
         ],
     ],
+
+    // Durée de vie d'un jeton de connexion, en heures, selon le rôle (principe du moindre privilège :
+    // plus un compte a de droits, plus sa session est courte). Le maximum global reste SANCTUM_EXPIRATION.
+    'token_lifetime_hours' => [
+        'donneur' => 24 * 7,           // 7 jours : il ne voit que ses propres données
+        'responsable' => 8,            // une journée de travail
+        'personnel_medical' => 8,
+        'admin' => 8,
+    ],
 ];

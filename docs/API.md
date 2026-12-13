@@ -7,8 +7,8 @@ Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `dev
 
 | Statut | Méthode | Route | Rôle | Corps → Réponse |
 | ------ | ------- | ----- | ---- | --------------- |
-| ✅ | POST | `/register` | public | `{name, email, password, password_confirmation, phone, city, blood_group, sex, birth_date}` → `{token, user}`. Règles : `password` 8 à 64 caractères avec minuscule, majuscule, chiffre et symbole (+ `password_confirmation` identique) ; `email` au format `nom@domaine.ext`, enregistré en minuscules ; `phone` marocain (05/06/07 + 8 chiffres, `+212` et espaces acceptés), renvoyé au format `06XXXXXXXX` ; `city` dans la liste `GET /cities` ; `name` : lettres, espaces, `'` et `-`. Messages d'erreur en français dans `errors` |
-| ✅ | POST | `/login` | public | `{email, password}` → `{token, user}`. E-mail insensible aux majuscules. Limité à 10 essais par minute |
+| ✅ | POST | `/register` | public | `{name, email, password, password_confirmation, phone, city, blood_group, sex, birth_date}` → `{token, expires_at, user}`. Règles : `password` 8 à 64 caractères avec minuscule, majuscule, chiffre et symbole (+ `password_confirmation` identique) ; `email` au format `nom@domaine.ext`, enregistré en minuscules ; `phone` marocain (05/06/07 + 8 chiffres, `+212` et espaces acceptés), renvoyé au format `06XXXXXXXX` ; `city` dans la liste `GET /cities` ; `name` : lettres, espaces, `'` et `-`. Messages d'erreur en français dans `errors` |
+| ✅ | POST | `/login` | public | `{email, password}` → `{token, expires_at, user}`. E-mail insensible aux majuscules. Limité à 10 essais par minute. Le jeton dure **7 jours pour un donneur** et **8 h pour le personnel médical, les responsables et l'admin** (`config/bloodlink.php`, `token_lifetime_hours`) |
 | ✅ | GET | `/cities` | public | → `["Agadir", "Al Hoceïma", …]` : villes du Maroc acceptées à l'inscription et dans le profil |
 | ✅ | GET | `/me` | connecté | → `user` (avec `donor_profile` si donneur) |
 | ✅ | PUT | `/me` | connecté | `{name?, phone?, city?, blood_group?, sex?, birth_date?, availability?, alerts_enabled?}` → `user`. Mêmes règles que `/register` pour `name`, `phone` et `city` |
@@ -79,7 +79,7 @@ Le centre est toujours celui du responsable connecté (jamais envoyé dans la re
 | Statut | Méthode | Route | Rôle | Corps → Réponse |
 | ------ | ------- | ----- | ---- | --------------- |
 | ✅ | GET | `/users?role=` | admin | → liste paginée |
-| ✅ | PATCH | `/users/{id}` | admin | `{role, center_id?}` → `user` (`center_id` obligatoire pour `responsable` et `personnel_medical`) |
+| ✅ | PATCH | `/users/{id}` | admin | `{role, center_id?}` → `user` (`center_id` obligatoire pour `responsable` et `personnel_medical`). Si le rôle change, les jetons du compte sont supprimés : la personne doit se reconnecter et reçoit un jeton de la durée de son nouveau rôle |
 | ✅ | DELETE | `/users/{id}` | admin | → 204 |
 | ✅ | GET | `/centers` | connecté | → `[{id, name, city}]` trié par ville puis par nom, non paginé (listes déroulantes, ex. rattacher un responsable à un centre) |
 | ✅ | POST | `/centers` | admin | T8 : `{name, city, address?}` → 201 + `{id, name, city, address, stocks_count: 8}`. Crée aussi les 8 stocks du centre (un par groupe, 0 poche, seuil 10) dans la même transaction. `city` dans la liste `GET /cities` ; 422 si un centre porte déjà ce nom dans la même ville (`errors.name`). Messages d'erreur en français |
@@ -88,7 +88,7 @@ Le centre est toujours celui du responsable connecté (jamais envoyé dans la re
 
 - Dates : ISO 8601 (`2026-11-20T09:30:00+01:00`). C'est React qui les formate en français.
 - Erreur de validation (422) : `{ "message": "…", "errors": { "champ": ["…"] } }`
-- 401 : non connecté, ou jeton expiré (un jeton dure 7 jours) → React redirige vers `/login`. 403 : mauvais rôle.
+- 401 : non connecté, ou jeton expiré (7 jours pour un donneur, 8 h pour les autres rôles), ou supprimé parce que l'admin a changé le rôle du compte → React redirige vers `/login`. 403 : mauvais rôle.
 - 429 : trop d'essais (`/login` : 10 par minute ; `/register` : 5 par minute ; `POST /ai/suggestions` : 10 par minute) → `{ "message": "Trop de tentatives. Réessayez dans une minute." }`
 - Toutes les réponses ont les en-têtes de sécurité `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` et `Referrer-Policy: no-referrer`.
 - Listes paginées : `{ data: [...], meta: { current_page, last_page, total } }` (certaines listes ajoutent un champ dans `meta`, ex. `unread_count` pour `/my/notifications`)
