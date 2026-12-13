@@ -56,9 +56,17 @@ class UserController extends Controller
         $isStaff = in_array($data['role'], $staffRoles, true);
 
         // role et center_id ne sont pas "fillable" : on les affecte explicitement.
+        $roleChanged = $user->role->value !== $data['role'];
+
         $user->role = $data['role'];
         $user->center_id = $isStaff ? $data['center_id'] : null;
         $user->save();
+
+        // Nouveau rôle : ses anciens jetons sont supprimés. À la reconnexion, il reçoit un jeton
+        // de la durée de son nouveau rôle (ex. un donneur devenu responsable passe de 7 jours à 8 h).
+        if ($roleChanged) {
+            $user->tokens()->delete();
+        }
 
         return new UserResource($user->load(['center', 'donorProfile']));
     }

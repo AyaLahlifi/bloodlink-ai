@@ -74,3 +74,74 @@ test('toutes les réponses ont les en-têtes de sécurité', function (string $m
     'non connecté (401)' => ['GET', '/api/me'],
     'erreur de validation (422)' => ['POST', '/api/login'],
 ]);
+
+// --- Durée du jeton selon le rôle : 7 jours (donneur), 8 h (personnel, responsable, admin) ---
+
+test('la durée du jeton dépend du rôle', function (string $state, int $hours) {
+    $this->travelTo(now()->startOfMinute());
+    $factory = $state === 'donneur' ? User::factory() : User::factory()->{$state}(); // par défaut : donneur
+    $factory->create(['email' => 'compte@example.com']);
+
+    $login = $this->postJson('/api/login', ['email' => 'compte@example.com', 'password' => 'password'])->assertOk();
+
+    expect($login->json('expires_at'))->toStartWith(now()->addHours($hours)->utc()->format('Y-m-d\TH:i'));
+})->with([
+    'donneur : 7 jours' => ['donneur', 24 * 7],
+    'responsable : 8 h' => ['manager', 8],
+    'personnel médical : 8 h' => ['medicalStaff', 8],
+    'admin : 8 h' => ['admin', 8],
+]);
+
+test('le jeton d\'un responsable marche toute la journée, puis expire après 8 h', function () {
+    User::factory()->manager()->create(['email' => 'sofia.test@example.com']);
+    $token = $this->postJson('/api/login', ['email' => 'sofia.test@example.com', 'password' => 'password'])->json('token');
+    $me = function () use ($token) {
+        app('auth')->forgetGuards();
+
+        return $this->withToken($token)->getJson('/api/me');
+    };
+
+    $this->travel(7)->hours();
+    $me()->assertOk();
+
+    $this->travel(2)->hours(); // 9 h après la connexion
+    $me()->assertUnauthorized();
+});
+
+test('quand l\'admin change le rôle d\'un compte, ses jetons sont supprimés', function () {
+    $admin = User::factory()->admin()->create();
+    $donor = User::factory()->create(['email' => 'futur.responsable@example.com']);
+    $center = App\Models\Center::factory()->create();
+    $donorToken = $this->postJson('/api/login', ['email' => 'futur.responsable@example.com', 'password' => 'password'])->json('token');
+    $otherDonor = User::factory()->create();
+    $otherDonor->createToken('api');
+
+    Laravel\Sanctum\Sanctum::actingAs($admin);
+    $this->patchJson("/api/users/{$donor->id}", ['role' => 'responsable', 'center_id' => $center->id])->assertOk();
+
+    expect($donor->tokens()->count())->toBe(0)
+        ->and($otherDonor->tokens()->count())->toBe(1); // les autres comptes ne sont pas touchés
+
+    // L'ancien jeton de donneur (7 jours) ne marche plus : il faut se reconnecter
+    app('auth')->forgetGuards();
+    $this->withToken($donorToken)->getJson('/api/me')->assertUnauthorized();
+
+    // À la reconnexion, le jeton dure 8 h (nouveau rôle)
+    app('auth')->forgetGuards();
+    $this->postJson('/api/login', ['email' => 'futur.responsable@example.com', 'password' => 'password'])
+        ->assertOk()
+        ->assertJsonPath('user.role', 'responsable');
+    expect($donor->tokens()->sole()->expires_at->diffInHours(now(), true))->toEqualWithDelta(8, 0.1);
+});
+
+test('enregistrer le même rôle ne déconnecte pas la personne', function () {
+    $admin = User::factory()->admin()->create();
+    $center = App\Models\Center::factory()->create();
+    $manager = User::factory()->manager($center)->create();
+    $manager->createToken('api');
+
+    Laravel\Sanctum\Sanctum::actingAs($admin);
+    $this->patchJson("/api/users/{$manager->id}", ['role' => 'responsable', 'center_id' => App\Models\Center::factory()->create()->id])->assertOk();
+
+    expect($manager->tokens()->count())->toBe(1);
+});
