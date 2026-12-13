@@ -8,9 +8,12 @@ Statut de chaque route : ⏳ prévue · 🚧 en cours · ✅ disponible sur `dev
 | Statut | Méthode | Route | Rôle | Corps → Réponse |
 | ------ | ------- | ----- | ---- | --------------- |
 | ✅ | POST | `/register` | public | `{name, email, password, password_confirmation, phone, city, blood_group, sex, birth_date}` → `{token, expires_at, user}`. Règles : `password` 8 à 64 caractères avec minuscule, majuscule, chiffre et symbole (+ `password_confirmation` identique) ; `email` au format `nom@domaine.ext`, enregistré en minuscules ; `phone` marocain (05/06/07 + 8 chiffres, `+212` et espaces acceptés), renvoyé au format `06XXXXXXXX` ; `city` dans la liste `GET /cities` ; `name` : lettres, espaces, `'` et `-`. Messages d'erreur en français dans `errors` |
+| ✅ | POST | `/forgot-password` | public | `{email}` → `{message}`. **Toujours la même réponse 200**, que le compte existe ou non (on ne révèle pas quels e-mails sont inscrits). Si le compte existe : e-mail avec un lien vers `FRONTEND_URL/reinitialiser-mot-de-passe?token=…&email=…`, valable 60 min. Limité à 5 demandes par minute |
+| ✅ | POST | `/reset-password` | public | `{token, email, password, password_confirmation}` → `{message}`. Mêmes règles que `/register` pour `password`. Lien invalide, déjà utilisé ou expiré → 422 sur `token`. Toutes les sessions du compte sont déconnectées. Limité à 10 essais par minute |
 | ✅ | POST | `/login` | public | `{email, password}` → `{token, expires_at, user}`. E-mail insensible aux majuscules. Limité à 10 essais par minute. Le jeton dure **7 jours pour un donneur** et **8 h pour le personnel médical, les responsables et l'admin** (`config/bloodlink.php`, `token_lifetime_hours`) |
 | ✅ | GET | `/cities` | public | → `["Agadir", "Al Hoceïma", …]` : villes du Maroc acceptées à l'inscription et dans le profil |
 | ✅ | GET | `/me` | connecté | → `user` (avec `donor_profile` si donneur) |
+| ✅ | PUT | `/me/password` | connecté | `{current_password, password, password_confirmation}` → `{message}`. Mêmes règles que `/register` pour `password` ; doit être différent de l'ancien ; `current_password` faux → 422. Les **autres** sessions sont déconnectées, la session actuelle reste ouverte. Limité à 5 essais par minute |
 | ✅ | PUT | `/me` | connecté | `{name?, phone?, city?, blood_group?, sex?, birth_date?, availability?, alerts_enabled?}` → `user`. Mêmes règles que `/register` pour `name`, `phone` et `city` |
 | ✅ | POST | `/logout` | connecté | → 204 |
 
