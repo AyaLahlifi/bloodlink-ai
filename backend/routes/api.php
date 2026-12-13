@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\EligibilityController;
 use App\Http\Controllers\Api\NeedController;
+use App\Http\Controllers\Api\PasswordController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\StockController;
 use App\Http\Controllers\Api\UserController;
@@ -24,6 +25,9 @@ use App\Http\Controllers\Api\CenterController;
 // Routes publiques
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1'); // 5 inscriptions par minute et par adresse IP
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+// Mot de passe oublié : demande du lien, puis nouveau mot de passe avec le jeton reçu par e-mail
+Route::post('/forgot-password', [PasswordController::class, 'forgot'])->middleware('throttle:5,1');
+Route::post('/reset-password', [PasswordController::class, 'reset'])->middleware('throttle:10,1');
 Route::get('/needs', [NeedController::class, 'index']);
 // Campagnes de collecte en cours ou à venir (US2)
 Route::get('/campaigns', [CampaignController::class, 'index']);
@@ -34,6 +38,8 @@ Route::get('/cities', fn () => response()->json(config('bloodlink.cities')));   
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::put('/me', [ProfileController::class, 'update']);
+    // Changer son mot de passe (paramètres du compte)
+    Route::put('/me/password', [PasswordController::class, 'update'])->middleware('throttle:5,1');
     Route::post('/logout', [AuthController::class, 'logout']);
     // Liste des centres pour les listes déroulantes (tout utilisateur connecté)
     Route::get('/centers', [CenterController::class, 'index']);

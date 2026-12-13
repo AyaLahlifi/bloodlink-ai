@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Role;
+use App\Notifications\ResetPasswordLink;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\Notification as NotificationSender;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -23,6 +25,15 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory;
+
+    /**
+     * Mot de passe oublié : e-mail en français avec un lien vers la page React.
+     * (La relation notifications() ci-dessous est celle de la cloche, pas les e-mails.)
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        NotificationSender::route('mail', $this->email)->notify(new ResetPasswordLink($this, $token));
+    }
 
     /**
      * Get the attributes that should be cast.

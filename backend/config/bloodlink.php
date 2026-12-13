@@ -40,4 +40,7 @@ return [
         'personnel_medical' => 8,
         'admin' => 8,
     ],
+
+    // Adresse du front React : le lien de l'e-mail « mot de passe oublié » pointe vers cette adresse
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
 ];
