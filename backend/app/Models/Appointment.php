@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -56,6 +57,16 @@ class Appointment extends Model
     public function bloodRequest(): BelongsTo
     {
         return $this->belongsTo(BloodRequest::class);
+    }
+
+    /**
+     * Notifications envoyées au donneur pour ce rendez-vous (confirmation, annulation, rappel).
+     *
+     * @return HasMany<Notification, $this>
+     */
+    public function notifications(): HasMany
+    {
+        return $this->hasMany(Notification::class);
     }
 
         /**
