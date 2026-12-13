@@ -1,3 +1,4 @@
+
 import client from "./client";
 
 // Auth et profil (docs/API.md). Chaque fonction renvoie directement les données JSON.
@@ -19,4 +20,22 @@ export const updateMe = (data) =>
   client.put("/me", data).then((response) => response.data);
 
 export const logout = () => client.post("/logout");
-export const fetchCities = () => client.get("/cities").then((response) => response.data);
+
+export const fetchCities = () =>
+  client.get("/cities").then((response) => response.data);
+
+// Réinitialisation du mot de passe (routes publiques)
+
+/** data : { email } */
+export const forgotPassword = (email) =>
+  client.post("/forgot-password", { email }).then((response) => response.data);
+
+/** data : { token, email, password, password_confirmation } */
+export const resetPassword = (data) =>
+  client.post("/reset-password", data).then((response) => response.data);
+
+// Changement du mot de passe (route authentifiée)
+
+/** data : { current_password, password, password_confirmation } */
+export const changePassword = (data) =>
+  client.put("/me/password", data).then((response) => response.data);

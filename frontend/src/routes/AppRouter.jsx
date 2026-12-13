@@ -32,10 +32,12 @@ import Slots from "../pages/manager/Slots";
 import Placeholder from "../pages/Placeholder";
 import About from "../pages/public/About";
 import Campaigns from "../pages/public/Campaigns";
+import ForgotPassword from "../pages/public/ForgotPassword";
 import Home from "../pages/public/Home";
 import Login from "../pages/public/Login";
 import Needs from "../pages/public/Needs";
 import Register from "../pages/public/Register";
+import ResetPassword from "../pages/public/ResetPassword";
 
 import ProtectedRoute, { GuestRoute } from "./ProtectedRoute";
 
@@ -52,6 +54,16 @@ export default function AppRouter() {
         <Route path="/a-propos" element={<About />} />
         <Route path="/campagnes" element={<Campaigns />} />
         <Route path="/besoins" element={<Needs />} />
+
+        {/* Réinitialisation du mot de passe */}
+        <Route
+          path="/mot-de-passe-oublie"
+          element={<ForgotPassword />}
+        />
+        <Route
+          path="/reinitialiser-mot-de-passe"
+          element={<ResetPassword />}
+        />
 
         {/* Visiteurs seulement */}
         <Route element={<GuestRoute />}>
