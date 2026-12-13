@@ -26,3 +26,6 @@ Artisan::command('forecasts:generate {--center= : id d\'un seul centre}', functi
 
 // Chaque matin à 6 h (nécessite « php artisan schedule:work » ou une tâche planifiée)
 Schedule::command('forecasts:generate')->dailyAt('06:00');
+
+// Chaque nuit : supprime de la base les jetons de connexion expirés depuis plus de 24 h
+Schedule::command('sanctum:prune-expired --hours=24')->daily();
