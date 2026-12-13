@@ -88,5 +88,7 @@ Le centre est toujours celui du responsable connecté (jamais envoyé dans la re
 
 - Dates : ISO 8601 (`2026-11-20T09:30:00+01:00`). C'est React qui les formate en français.
 - Erreur de validation (422) : `{ "message": "…", "errors": { "champ": ["…"] } }`
-- 401 : non connecté → React redirige vers `/login`. 403 : mauvais rôle.
+- 401 : non connecté, ou jeton expiré (un jeton dure 7 jours) → React redirige vers `/login`. 403 : mauvais rôle.
+- 429 : trop d'essais (`/login` : 10 par minute ; `/register` : 5 par minute ; `POST /ai/suggestions` : 10 par minute) → `{ "message": "Trop de tentatives. Réessayez dans une minute." }`
+- Toutes les réponses ont les en-têtes de sécurité `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` et `Referrer-Policy: no-referrer`.
 - Listes paginées : `{ data: [...], meta: { current_page, last_page, total } }` (certaines listes ajoutent un champ dans `meta`, ex. `unread_count` pour `/my/notifications`)

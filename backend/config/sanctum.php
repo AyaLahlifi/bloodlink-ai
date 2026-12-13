@@ -50,7 +50,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // BloodLink : un jeton de connexion expire au bout de 7 jours (10 080 minutes) ; il faut alors se reconnecter
+    'expiration' => env('SANCTUM_EXPIRATION', 60 * 24 * 7),
 
     /*
     |--------------------------------------------------------------------------

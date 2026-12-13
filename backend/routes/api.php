@@ -22,7 +22,7 @@ use App\Http\Controllers\Api\CenterController;
 // Toutes ces routes sont préfixées par /api (voir docs/API.md).
 
 // Routes publiques
-Route::post('/register', [AuthController::class, 'register']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1'); // 5 inscriptions par minute et par adresse IP
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 Route::get('/needs', [NeedController::class, 'index']);
 // Campagnes de collecte en cours ou à venir (US2)
