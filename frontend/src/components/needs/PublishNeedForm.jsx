@@ -1,14 +1,17 @@
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Send, Sparkles, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { createAiSuggestion, updateAiSuggestion } from "../../api/aiSuggestions";
 import { errorMessage, validationErrors } from "../../api/client";
 import { countEligibleDonors, createNeed } from "../../api/needs";
+import MOROCCAN_CITIES from "../../data/moroccanCities";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
 import Input from "../ui/Input";
 import Modal from "../ui/Modal";
 import Select from "../ui/Select";
+import SearchableSelect from "../ui/SearchableSelect";
 
 // Groupes sanguins
 const BLOOD_GROUPS = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map((group) => ({
@@ -60,6 +63,11 @@ function validate(form) {
 
   if (form.city.length > MAX_CITY) {
     errors.city = `${MAX_CITY} caractères maximum.`;
+  } else if (
+    form.city !== "" &&
+    !MOROCCAN_CITIES.includes(form.city)
+  ) {
+    errors.city = "Choisissez une ville dans la liste.";
   }
 
   if (form.message.length > MAX_MESSAGE) {
@@ -84,7 +92,7 @@ function clampText(text, max) {
   return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
 }
 
-/** Champs utilisés par l'IA : permet de signaler que le message ne correspond plus au formulaire. */
+/** Champs utilisés par l'IA. */
 const draftKeyOf = (form) =>
   `${form.blood_group}|${form.quantity.trim()}|${form.urgency}|${form.city.trim()}`;
 
@@ -104,25 +112,23 @@ export default function PublishNeedForm({
     failed: false,
   });
 
-  // US8 : suggestion de message IA affichée ({ id, actions, fallback, key }) ou null.
+  // US8 : suggestion de message IA.
   const [draft, setDraft] = useState(null);
   const [generating, setGenerating] = useState(false);
   const [ignoring, setIgnoring] = useState(false);
   const [aiError, setAiError] = useState("");
   const [confirmReplace, setConfirmReplace] = useState(false);
 
-  // N4 : indique que le formulaire provient d'une suggestion de pénurie.
+  // N4 : pré-remplissage depuis une suggestion de pénurie.
   const [isPrefilled, setIsPrefilled] = useState(false);
   const handledInitialNeedId = useRef(null);
 
-  // Verrou commun à « Générer », « Ignorer » et « Publier ».
   const busyRef = useRef(false);
 
   const clientErrors = validate(form);
   const message = form.message.trim();
   const busy = submitting || generating || ignoring;
 
-  // Suggestion affichée mais message vidé : choix explicite requis.
   const emptyDraftMessage = draft !== null && message === "";
 
   const canSubmit =
@@ -131,7 +137,6 @@ export default function PublishNeedForm({
     !emptyDraftMessage &&
     !confirmReplace;
 
-  // L'IA a besoin d'un groupe, d'une quantité et d'un délai valides.
   const aiFieldsValid =
     !clientErrors.blood_group &&
     !clientErrors.quantity &&
@@ -141,7 +146,7 @@ export default function PublishNeedForm({
   const canGenerate = aiFieldsValid && draft === null && !busy;
   const draftOutdated = draft !== null && draft.key !== draftKeyOf(form);
 
-  // Comptage des donneurs éligibles
+  // Comptage des donneurs éligibles.
   const city = form.city.trim();
   const canCount = Boolean(form.blood_group) && city !== "";
   const countKey = canCount ? `${form.blood_group}|${city}` : null;
@@ -182,7 +187,7 @@ export default function PublishNeedForm({
     };
   }, [countKey, form.blood_group, city]);
 
-  // Mise à jour des champs
+  // Mise à jour des champs.
   const update = (field) => (event) => {
     setForm((previous) => ({
       ...previous,
@@ -213,9 +218,9 @@ export default function PublishNeedForm({
   });
 
   // US8 : génération du message par l'IA.
-  // sourceForm permet aussi de générer à partir des valeurs N4 avant le rendu suivant.
   const generateMessage = useCallback(async (sourceForm = form) => {
     const sourceErrors = validate(sourceForm);
+
     const sourceFieldsValid =
       !sourceErrors.blood_group &&
       !sourceErrors.quantity &&
@@ -277,7 +282,7 @@ export default function PublishNeedForm({
     }
   }, [form, draft]);
 
-  // N4 : pré-remplir le formulaire et générer le message une seule fois par suggestion.
+  // N4 : pré-remplir le formulaire et générer le message une seule fois.
   useEffect(() => {
     if (
       !initialNeed ||
@@ -318,13 +323,12 @@ export default function PublishNeedForm({
     generateMessage();
   }
 
-  // Fenêtre de confirmation : « Remplacer »
   function confirmGenerate() {
     setConfirmReplace(false);
     generateMessage();
   }
 
-  // N4 : annuler le pré-remplissage sans publier ni valider la suggestion.
+  // N4 : annuler le pré-remplissage.
   function cancelPrefill() {
     if (busyRef.current) return;
 
@@ -365,8 +369,7 @@ export default function PublishNeedForm({
     }
   }
 
-  // Publication : N4 lie la demande à la suggestion de pénurie.
-  // US8 conserve son propre PATCH de validation après publication.
+  // Publication.
   async function handleSubmit(event) {
     event.preventDefault();
 
@@ -403,7 +406,6 @@ export default function PublishNeedForm({
         return;
       }
 
-      // Demande publiée : vider le formulaire avant le PATCH pour éviter tout doublon.
       toast.success(
         `Demande publiée — ${alertedText(need.notified_count)}`,
       );
@@ -415,7 +417,6 @@ export default function PublishNeedForm({
       setAiError("");
       setIsPrefilled(false);
 
-      // Une erreur du callback ne doit jamais bloquer la validation de la suggestion.
       try {
         const result = onPublished?.(need);
 
@@ -428,8 +429,6 @@ export default function PublishNeedForm({
         console.error("onPublished a échoué :", callbackError);
       }
 
-      // US8 : validation de la suggestion de message avec le texte publié.
-      // Ne pas confondre draftId (US8) avec aiSuggestionId (N4).
       if (draftId !== null) {
         try {
           await updateAiSuggestion(draftId, "validee", message);
@@ -449,7 +448,7 @@ export default function PublishNeedForm({
     }
   }
 
-  // Texte du compteur
+  // Texte du compteur.
   let eligibleText =
     "Choisissez un groupe et une ville pour estimer les donneurs alertés.";
 
@@ -471,8 +470,8 @@ export default function PublishNeedForm({
 
   const messageError = errorFor("message");
 
-  // Indication sous le bouton IA
   let aiHint = null;
+
   if (draft !== null) {
     aiHint = "Ignorez d'abord la suggestion actuelle pour en générer une nouvelle.";
   } else if (!aiFieldsValid) {
@@ -503,7 +502,6 @@ export default function PublishNeedForm({
           />
         </div>
 
-        {/* N4 : indication du pré-remplissage depuis une suggestion IA */}
         {isPrefilled && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-blood-50 px-3 py-3">
             <p className="text-sm font-medium text-blood-800">
@@ -546,10 +544,18 @@ export default function PublishNeedForm({
           {...fieldProps("urgency")}
         />
 
-        <Input
+        <SearchableSelect
           label="Lieu"
-          autoComplete="address-level2"
-          {...fieldProps("city")}
+          options={MOROCCAN_CITIES}
+          value={form.city}
+          onChange={update("city")}
+          onBlur={() =>
+            setTouched((previous) => ({
+              ...previous,
+              city: true,
+            }))
+          }
+          error={errorFor("city")}
         />
 
         {/* US8 : assistant IA */}
@@ -624,7 +630,7 @@ export default function PublishNeedForm({
           )}
         </div>
 
-        {/* US8 : suggestion de l'IA affichée */}
+        {/* US8 : suggestion de l'IA */}
         {draft && (
           <div className="space-y-3 rounded-lg border border-line bg-warn-50 px-3 py-3">
             <div className="flex items-start justify-between gap-2">
@@ -672,7 +678,9 @@ export default function PublishNeedForm({
 
             {draft.actions.length > 0 && (
               <div>
-                <p className="text-xs font-semibold text-ink-900">Actions proposées</p>
+                <p className="text-xs font-semibold text-ink-900">
+                  Actions proposées
+                </p>
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-ink-900">
                   {draft.actions.map((action, index) => (
                     <li key={`${index}-${action}`}>{action}</li>
@@ -705,7 +713,6 @@ export default function PublishNeedForm({
         </Button>
       </Card>
 
-      {/* D3 : confirmation avant de remplacer un message déjà écrit */}
       <Modal
         open={confirmReplace}
         onClose={() => setConfirmReplace(false)}
