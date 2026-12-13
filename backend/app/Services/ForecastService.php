@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AiSuggestionStatus;
 use App\Enums\AiSuggestionType;
 use App\Enums\BloodGroup;
+use App\Enums\Urgency;
 use App\Models\AiSuggestion;
 use App\Models\BloodRequest;
 use App\Models\Center;
@@ -211,6 +212,13 @@ class ForecastService
                 'Vérifier les stocks des centres voisins',
             ],
             'priority' => $days === 1 ? 'haute' : 'moyenne',
+            // Demande proposée au responsable : les poches qui manqueront, avant le jour du risque
+            'suggested_quantity' => max(1, (int) ceil($cumulative - $available)),
+            'suggested_urgency' => match (true) {
+                $days === 1 => Urgency::Hours24,
+                $days === 2 => Urgency::Hours48,
+                default => Urgency::Hours72,
+            },
             'status' => AiSuggestionStatus::Pending,
         ];
 
