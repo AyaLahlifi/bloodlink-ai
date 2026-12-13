@@ -11,16 +11,19 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { updateMe } from "../../api/auth";
+import { changePassword, updateMe } from "../../api/auth";
 import { errorMessage, validationErrors } from "../../api/client";
 import UserAvatar from "../../components/admin/UserAvatar";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import Input from "../../components/ui/Input";
+import PasswordInput from "../../components/ui/PasswordInput";
+import PasswordStrength from "../../components/ui/PasswordStrength";
 import Select from "../../components/ui/Select";
 import { useAuth } from "../../context/auth";
 import { SPACE_LABELS } from "../../lib/navigation";
 import { ROLE_LABELS } from "../../lib/roles";
+import { passwordStrength } from "../../lib/passwordStrength";
 import {
   compactPhone,
   isValidMoroccanPhone,
@@ -30,6 +33,12 @@ import { useCities, cityOptions } from "../../hooks/useCities";
 
 const CARD_STYLE =
   "relative overflow-hidden transition-shadow duration-200 hover:shadow-md motion-reduce:transition-none";
+
+const EMPTY_PASSWORD_FORM = {
+  current_password: "",
+  password: "",
+  password_confirmation: "",
+};
 
 function formFrom(user) {
   return {
@@ -124,6 +133,10 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const saveLock = useRef(false);
 
+  const [passwordForm, setPasswordForm] = useState(EMPTY_PASSWORD_FORM);
+  const [passwordErrors, setPasswordErrors] = useState({});
+  const [changingPassword, setChangingPassword] = useState(false);
+
   const saved = formFrom(user);
   const changes = getChanges(form, saved);
   const changed = Object.keys(changes).length > 0;
@@ -141,6 +154,81 @@ export default function Settings() {
   const handleReset = () => {
     setForm(formFrom(user));
     setErrors({});
+  };
+
+  const updatePasswordField = (field) => (event) => {
+    const value = event.target.value;
+
+    setPasswordForm((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+
+    setPasswordErrors((previous) => ({
+      ...previous,
+      [field]: undefined,
+    }));
+  };
+
+  const handlePasswordSubmit = async (event) => {
+    event.preventDefault();
+
+    const nextErrors = {};
+
+    if (!passwordForm.current_password) {
+      nextErrors.current_password = "Le mot de passe actuel est obligatoire.";
+    }
+
+    if (!passwordForm.password) {
+      nextErrors.password = "Le nouveau mot de passe est obligatoire.";
+    } else if (!passwordStrength(passwordForm.password).valid) {
+      nextErrors.password =
+        "Le mot de passe ne respecte pas tous les critères.";
+    }
+
+    if (!passwordForm.password_confirmation) {
+      nextErrors.password_confirmation =
+        "Confirmez le nouveau mot de passe.";
+    } else if (
+      passwordForm.password_confirmation !== passwordForm.password
+    ) {
+      nextErrors.password_confirmation =
+        "Les mots de passe ne correspondent pas.";
+    }
+
+    if (
+      passwordForm.current_password &&
+      passwordForm.password &&
+      passwordForm.current_password === passwordForm.password
+    ) {
+      nextErrors.password =
+        "Le nouveau mot de passe doit être différent de l'ancien.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setPasswordErrors(nextErrors);
+      return;
+    }
+
+    setChangingPassword(true);
+    setPasswordErrors({});
+
+    try {
+      const response = await changePassword(passwordForm);
+
+      toast.success(response.message);
+      setPasswordForm(EMPTY_PASSWORD_FORM);
+      setPasswordErrors({});
+    } catch (error) {
+      const fieldErrors = validationErrors(error);
+      setPasswordErrors(fieldErrors);
+
+      if (Object.keys(fieldErrors).length === 0) {
+        toast.error(errorMessage(error));
+      }
+    } finally {
+      setChangingPassword(false);
+    }
   };
 
   const handleSubmit = async (event) => {
@@ -259,10 +347,7 @@ export default function Settings() {
             </div>
             {roleLabel && (
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-blood-600 ring-1 ring-line">
-                <ShieldCheck
-                  aria-hidden="true"
-                  className="size-3.5"
-                />
+                <ShieldCheck aria-hidden="true" className="size-3.5" />
                 {roleLabel}
               </span>
             )}
@@ -421,6 +506,78 @@ export default function Settings() {
           </Link>
         </Card>
       </div>
+
+      {/* Sécurité du compte */}
+      <Card
+        as="section"
+        aria-labelledby="settings-security-title"
+        className={`${CARD_STYLE} space-y-6`}
+      >
+        <AccentBar />
+
+        <CardHeading
+          id="settings-security-title"
+          icon={ShieldCheck}
+          title="Sécurité du compte"
+          subtitle="Modifiez votre mot de passe pour protéger votre compte."
+        />
+
+        <form
+          onSubmit={handlePasswordSubmit}
+          noValidate
+          className="max-w-xl space-y-4"
+        >
+          <PasswordInput
+            label="Mot de passe actuel"
+            autoComplete="current-password"
+            value={passwordForm.current_password}
+            onChange={updatePasswordField("current_password")}
+            error={passwordErrors.current_password}
+            disabled={changingPassword}
+          />
+
+          <div>
+            <PasswordInput
+              label="Nouveau mot de passe"
+              autoComplete="new-password"
+              value={passwordForm.password}
+              onChange={updatePasswordField("password")}
+              error={passwordErrors.password}
+              disabled={changingPassword}
+            />
+
+            <PasswordStrength
+              password={passwordForm.password}
+              className="mt-2"
+            />
+          </div>
+
+          <PasswordInput
+            label="Confirmer le nouveau mot de passe"
+            autoComplete="new-password"
+            value={passwordForm.password_confirmation}
+            onChange={updatePasswordField("password_confirmation")}
+            error={passwordErrors.password_confirmation}
+            disabled={changingPassword}
+          />
+
+          <div className="border-t border-line pt-4">
+            <Button
+              type="submit"
+              disabled={
+                changingPassword ||
+                !passwordForm.current_password ||
+                !passwordForm.password ||
+                !passwordForm.password_confirmation
+              }
+            >
+              {changingPassword
+                ? "Modification en cours..."
+                : "Modifier le mot de passe"}
+            </Button>
+          </div>
+        </form>
+      </Card>
     </div>
   );
 }
