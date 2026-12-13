@@ -1,8 +1,7 @@
-
 import { useEffect, useRef, useState } from "react";
 import { Droplet, Plus, WifiOff } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { getStocks } from "../../api/stocks";
 import ManagerTabs from "../../components/manager/ManagerTabs";
 import Stagger, { StaggerItem } from "../../components/motion/Stagger";
@@ -69,6 +68,22 @@ export default function Stocks() {
   const reduceMotion = useReducedMotion();
   const publishRef = useRef(null);
   const location = useLocation();
+  const navigate = useNavigate();
+
+  // N4 : récupérer la suggestion IA une seule fois, avant de nettoyer l'historique.
+  const [initialNeed] = useState(
+    () => location.state?.fromSuggestion ?? null,
+  );
+
+  // N4 : éviter de pré-remplir à nouveau le formulaire après un Refresh.
+  useEffect(() => {
+    if (!location.state?.fromSuggestion) return;
+
+    navigate(`${location.pathname}${location.hash}`, {
+      replace: true,
+      state: null,
+    });
+  }, [location.pathname, location.hash, location.state, navigate]);
 
   const [status, setStatus] = useState("loading");
   const [stocks, setStocks] = useState([]);
@@ -144,14 +159,19 @@ export default function Stocks() {
 
   const loaded = status === "success";
 
-  const mobileSubtitle = [user?.center?.name, loaded ? `${stocks.length} groupes suivis` : null]
+  const mobileSubtitle = [
+    user?.center?.name,
+    loaded ? `${stocks.length} groupes suivis` : null,
+  ]
     .filter(Boolean)
     .join(" · ");
 
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-3xl font-bold text-ink-900 lg:text-4xl">Gestion des stocks</h1>
+        <h1 className="text-3xl font-bold text-ink-900 lg:text-4xl">
+          Gestion des stocks
+        </h1>
         <p className="mt-2 text-ink-500">
           <span className="hidden lg:inline">
             Suivez les réserves et mobilisez les donneurs en temps utile.
@@ -198,19 +218,31 @@ export default function Stocks() {
               </div>
 
               <div className="hidden space-y-6 lg:block">
-                <StockTable stocks={stocks} syncedAt={syncedAt} onEdit={setEditing} />
+                <StockTable
+                  stocks={stocks}
+                  syncedAt={syncedAt}
+                  onEdit={setEditing}
+                />
                 <StockAlert stocks={stocks} />
               </div>
             </>
           )}
         </div>
 
-        <div ref={publishRef} id="publier-demande" className="scroll-mt-6">
-          <PublishNeedForm />
+        <div
+          ref={publishRef}
+          id="publier-demande"
+          className="scroll-mt-6"
+        >
+          <PublishNeedForm initialNeed={initialNeed} />
         </div>
       </div>
 
-      <EditStockModal stock={editing} onClose={() => setEditing(null)} onSaved={handleSaved} />
+      <EditStockModal
+        stock={editing}
+        onClose={() => setEditing(null)}
+        onSaved={handleSaved}
+      />
 
       <button
         type="button"

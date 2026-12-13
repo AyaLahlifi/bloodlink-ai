@@ -1,5 +1,4 @@
-
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Send, Sparkles, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { createAiSuggestion, updateAiSuggestion } from "../../api/aiSuggestions";
@@ -89,7 +88,11 @@ function clampText(text, max) {
 const draftKeyOf = (form) =>
   `${form.blood_group}|${form.quantity.trim()}|${form.urgency}|${form.city.trim()}`;
 
-export default function PublishNeedForm({ onPublished, className = "" }) {
+export default function PublishNeedForm({
+  onPublished,
+  className = "",
+  initialNeed = null,
+}) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [touched, setTouched] = useState({});
   const [serverErrors, setServerErrors] = useState({});
@@ -101,13 +104,16 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
     failed: false,
   });
 
-  // US8 : suggestion de l'IA affichée ({ id, actions, fallback, key }) ou null.
-  // Elle n'est rejetée que par le bouton « Ignorer » (aucun rejet automatique).
+  // US8 : suggestion de message IA affichée ({ id, actions, fallback, key }) ou null.
   const [draft, setDraft] = useState(null);
   const [generating, setGenerating] = useState(false);
   const [ignoring, setIgnoring] = useState(false);
   const [aiError, setAiError] = useState("");
   const [confirmReplace, setConfirmReplace] = useState(false);
+
+  // N4 : indique que le formulaire provient d'une suggestion de pénurie.
+  const [isPrefilled, setIsPrefilled] = useState(false);
+  const handledInitialNeedId = useRef(null);
 
   // Verrou commun à « Générer », « Ignorer » et « Publier ».
   const busyRef = useRef(false);
@@ -126,12 +132,12 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
     !confirmReplace;
 
   // L'IA a besoin d'un groupe, d'une quantité et d'un délai valides.
-  // confirmReplace n'est volontairement pas ici : « Remplacer » doit pouvoir lancer la génération.
   const aiFieldsValid =
     !clientErrors.blood_group &&
     !clientErrors.quantity &&
     !clientErrors.urgency &&
     !clientErrors.city;
+
   const canGenerate = aiFieldsValid && draft === null && !busy;
   const draftOutdated = draft !== null && draft.key !== draftKeyOf(form);
 
@@ -206,34 +212,31 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
     error: errorFor(field),
   });
 
-  // US8 : confirmation si un message est déjà écrit.
-  function requestGenerate() {
-    if (!canGenerate || confirmReplace || busyRef.current) return;
-
-    if (message !== "") {
-      setConfirmReplace(true);
-      return;
-    }
-
-    generateMessage();
-  }
-
   // US8 : génération du message par l'IA.
-  async function generateMessage() {
-    if (!canGenerate || busyRef.current) return;
+  // sourceForm permet aussi de générer à partir des valeurs N4 avant le rendu suivant.
+  const generateMessage = useCallback(async (sourceForm = form) => {
+    const sourceErrors = validate(sourceForm);
+    const sourceFieldsValid =
+      !sourceErrors.blood_group &&
+      !sourceErrors.quantity &&
+      !sourceErrors.urgency &&
+      !sourceErrors.city;
+
+    if (!sourceFieldsValid || draft !== null || busyRef.current) return;
 
     busyRef.current = true;
     setGenerating(true);
     setAiError("");
 
-    const key = draftKeyOf(form);
+    const sourceCity = sourceForm.city.trim();
+    const key = draftKeyOf(sourceForm);
 
     try {
       const suggestion = await createAiSuggestion({
-        blood_group: form.blood_group,
-        quantity: Number(form.quantity),
-        urgency: form.urgency,
-        ...(city ? { city } : {}),
+        blood_group: sourceForm.blood_group,
+        quantity: Number(sourceForm.quantity),
+        urgency: sourceForm.urgency,
+        ...(sourceCity ? { city: sourceCity } : {}),
       });
 
       setDraft({
@@ -272,12 +275,65 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
       busyRef.current = false;
       setGenerating(false);
     }
+  }, [form, draft]);
+
+  // N4 : pré-remplir le formulaire et générer le message une seule fois par suggestion.
+  useEffect(() => {
+    if (
+      !initialNeed ||
+      initialNeed.id == null ||
+      handledInitialNeedId.current === initialNeed.id
+    ) {
+      return;
+    }
+
+    handledInitialNeedId.current = initialNeed.id;
+
+    const prefilledForm = {
+      ...EMPTY_FORM,
+      blood_group: initialNeed.blood_group,
+      quantity: String(initialNeed.quantity),
+      urgency: initialNeed.urgency,
+    };
+
+    setForm(prefilledForm);
+    setTouched({});
+    setServerErrors({});
+    setEligible({ key: null, count: null, failed: false });
+    setAiError("");
+    setIsPrefilled(true);
+
+    generateMessage(prefilledForm);
+  }, [initialNeed, generateMessage]);
+
+  // US8 : confirmation si un message est déjà écrit.
+  function requestGenerate() {
+    if (!canGenerate || confirmReplace || busyRef.current) return;
+
+    if (message !== "") {
+      setConfirmReplace(true);
+      return;
+    }
+
+    generateMessage();
   }
 
   // Fenêtre de confirmation : « Remplacer »
   function confirmGenerate() {
     setConfirmReplace(false);
     generateMessage();
+  }
+
+  // N4 : annuler le pré-remplissage sans publier ni valider la suggestion.
+  function cancelPrefill() {
+    if (busyRef.current) return;
+
+    setForm({ ...EMPTY_FORM });
+    setTouched({});
+    setServerErrors({});
+    setEligible({ key: null, count: null, failed: false });
+    setAiError("");
+    setIsPrefilled(false);
   }
 
   // US8 : rejet explicite de la suggestion.
@@ -309,7 +365,8 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
     }
   }
 
-  // Publication de la demande : POST /needs d'abord, puis PATCH « validee ».
+  // Publication : N4 lie la demande à la suggestion de pénurie.
+  // US8 conserve son propre PATCH de validation après publication.
   async function handleSubmit(event) {
     event.preventDefault();
 
@@ -320,6 +377,7 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
     setServerErrors({});
 
     const draftId = draft?.id ?? null;
+    const aiSuggestionId = isPrefilled ? initialNeed?.id : null;
 
     try {
       let need;
@@ -331,6 +389,9 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
           urgency: form.urgency,
           ...(city ? { city } : {}),
           ...(message ? { message } : {}),
+          ...(aiSuggestionId != null
+            ? { ai_suggestion_id: aiSuggestionId }
+            : {}),
         });
       } catch (error) {
         const fieldErrors = validationErrors(error);
@@ -344,7 +405,7 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
 
       // Demande publiée : vider le formulaire avant le PATCH pour éviter tout doublon.
       toast.success(
-        `Demande publiée — ${alertedText(need.notified_count)}`
+        `Demande publiée — ${alertedText(need.notified_count)}`,
       );
 
       setForm({ ...EMPTY_FORM });
@@ -352,12 +413,12 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
       setEligible({ key: null, count: null, failed: false });
       setDraft(null);
       setAiError("");
+      setIsPrefilled(false);
 
       // Une erreur du callback ne doit jamais bloquer la validation de la suggestion.
       try {
         const result = onPublished?.(need);
 
-        // Callback asynchrone : intercepter aussi son éventuel rejet.
         if (result && typeof result.then === "function") {
           result.catch((callbackError) => {
             console.error("onPublished a échoué :", callbackError);
@@ -367,8 +428,8 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
         console.error("onPublished a échoué :", callbackError);
       }
 
-      // US8 : validation de la suggestion avec le texte publié.
-      // Aucun nouvel essai du POST /needs en cas d'échec.
+      // US8 : validation de la suggestion de message avec le texte publié.
+      // Ne pas confondre draftId (US8) avec aiSuggestionId (N4).
       if (draftId !== null) {
         try {
           await updateAiSuggestion(draftId, "validee", message);
@@ -377,7 +438,7 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
 
           if (code !== 422 && code !== 404) {
             toast.warning(
-              "La demande est publiée, mais la suggestion IA n'a pas pu être marquée comme validée."
+              "La demande est publiée, mais la suggestion IA n'a pas pu être marquée comme validée.",
             );
           }
         }
@@ -424,7 +485,7 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
         as="form"
         onSubmit={handleSubmit}
         noValidate
-        className={` space-y-5 ${className}`}
+        className={`space-y-5 ${className}`}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -441,6 +502,24 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
             className="size-5 shrink-0 text-blood-600"
           />
         </div>
+
+        {/* N4 : indication du pré-remplissage depuis une suggestion IA */}
+        {isPrefilled && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-blood-50 px-3 py-3">
+            <p className="text-sm font-medium text-blood-800">
+              Pré-rempli depuis la suggestion de l'IA : vérifiez avant de publier.
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={cancelPrefill}
+              disabled={busy}
+            >
+              Annuler
+            </Button>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-4">
           <Select
@@ -476,6 +555,7 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
         {/* US8 : assistant IA */}
         <div className="space-y-2">
           <Button
+            type="button"
             variant="secondary"
             icon={Sparkles}
             onClick={requestGenerate}
@@ -556,6 +636,7 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
               </p>
 
               <Button
+                type="button"
                 variant="ghost"
                 size="sm"
                 icon={X}
@@ -632,12 +713,17 @@ export default function PublishNeedForm({ onPublished, className = "" }) {
         footer={
           <>
             <Button
+              type="button"
               variant="secondary"
               onClick={() => setConfirmReplace(false)}
             >
               Annuler
             </Button>
-            <Button icon={Sparkles} onClick={confirmGenerate}>
+            <Button
+              type="button"
+              icon={Sparkles}
+              onClick={confirmGenerate}
+            >
               Remplacer
             </Button>
           </>

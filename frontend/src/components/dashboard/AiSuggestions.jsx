@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Check, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { updateAiSuggestion, getAiSuggestions } from "../../api/aiSuggestions";
@@ -20,20 +21,19 @@ const PRIORITIES = {
 };
 
 /**
- * Suggestions de l'IA en attente, sur le tableau de bord du responsable (US11, maquette 3).
- * Données : GET /ai/suggestions?type=risque_penurie (US11 seulement : les brouillons de message US8
- *   restent dans le formulaire de demande) → [{ id, type, blood_group (ou null), alert_text, proposed_actions,
- *   priority, status, reviewed_by, created_at, updated_at }] (en attente, les plus récentes d'abord).
- * Actions : PATCH /ai/suggestions/{id} { status: "validee" | "rejetee" } ; le responsable décide.
- * Rien n'est affiché s'il n'y a aucune suggestion (ou pendant le premier chargement).
- * Une erreur ici n'empêche pas le reste du tableau de bord de s'afficher.
+ * Suggestions de l'IA en attente, sur le tableau de bord du responsable.
+ * Le responsable garde la décision finale.
+ * N4 : après validation d'une suggestion de pénurie, ouvrir le formulaire
+ * de publication prérempli si Laravel retourne suggested_need.
  */
 export default function AiSuggestions() {
+  const navigate = useNavigate();
+
   const [status, setStatus] = useState("loading");
   const [suggestions, setSuggestions] = useState([]);
   const [attempt, setAttempt] = useState(0);
-  const [pending, setPending] = useState(null); // { id, status: "validee" | "rejetee" } ou null
-  const actionLock = useRef(false); // bloque un 2e clic avant le nouveau rendu
+  const [pending, setPending] = useState(null);
+  const actionLock = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -53,7 +53,7 @@ export default function AiSuggestions() {
     };
   }, [attempt]);
 
-  // Recharge la liste (sans masquer celle qui est affichée)
+  // Recharge la liste sans masquer celle qui est affichée.
   const reloadList = () => setAttempt((n) => n + 1);
 
   const retry = () => {
@@ -63,23 +63,54 @@ export default function AiSuggestions() {
 
   const decide = async (suggestion, decision) => {
     if (actionLock.current) return;
+
     actionLock.current = true;
     setPending({ id: suggestion.id, status: decision });
+
     try {
-      await updateAiSuggestion(suggestion.id, decision);
-      toast.success(decision === "validee" ? "Suggestion validée." : "Suggestion rejetée.");
-      reloadList();
+      const result = await updateAiSuggestion(suggestion.id, decision);
+
+      toast.success(
+        decision === "validee"
+          ? "Suggestion validée."
+          : "Suggestion rejetée.",
+      );
+
+      // N4 : navigation uniquement après validation réussie
+      // et si Laravel retourne une demande suggérée complète.
+      const suggestedNeed = result?.suggested_need;
+
+      if (
+        decision === "validee" &&
+        suggestedNeed &&
+        suggestedNeed.blood_group &&
+        suggestedNeed.quantity != null &&
+        suggestedNeed.urgency
+      ) {
+        navigate("/responsable/stocks#publier-demande", {
+          state: {
+            fromSuggestion: {
+              id: suggestion.id,
+              ...suggestedNeed,
+            },
+          },
+        });
+      } else {
+        reloadList();
+      }
     } catch (error) {
       const code = error.response?.status;
+
       if (code === 422) {
-        // Déjà traitée (ex. depuis un autre onglet) : message de Laravel, puis liste à jour
+        // Déjà traitée : message Laravel, puis liste à jour.
         toast.error(validationErrors(error).status ?? errorMessage(error));
         reloadList();
       } else if (code === 404) {
         toast.error("Cette suggestion n'est plus disponible.");
         reloadList();
       } else {
-        toast.error(errorMessage(error)); // réseau… : la suggestion reste affichée
+        // Erreur réseau : la suggestion reste affichée.
+        toast.error(errorMessage(error));
       }
     } finally {
       actionLock.current = false;
@@ -106,7 +137,9 @@ export default function AiSuggestions() {
     <section aria-label="Suggestions de l'IA" className="space-y-4">
       {suggestions.map((suggestion) => {
         const priority = PRIORITIES[suggestion.priority];
-        const actions = Array.isArray(suggestion.proposed_actions) ? suggestion.proposed_actions : [];
+        const actions = Array.isArray(suggestion.proposed_actions)
+          ? suggestion.proposed_actions
+          : [];
         const titleId = `ai-suggestion-${suggestion.id}`;
         const isPending = pending?.id === suggestion.id;
 
@@ -128,9 +161,15 @@ export default function AiSuggestions() {
                 <h2 id={titleId} className="font-bold text-ink-900">
                   {TYPE_TITLES[suggestion.type] ?? "Suggestion IA"}
                 </h2>
-                {suggestion.blood_group && <BloodGroupPill group={suggestion.blood_group} />}
+
+                {suggestion.blood_group && (
+                  <BloodGroupPill group={suggestion.blood_group} />
+                )}
+
                 {priority ? (
-                  <span className={`rounded-full px-2 py-1 text-xs font-semibold ${priority.className}`}>
+                  <span
+                    className={`rounded-full px-2 py-1 text-xs font-semibold ${priority.className}`}
+                  >
                     {priority.label}
                   </span>
                 ) : (
@@ -142,7 +181,9 @@ export default function AiSuggestions() {
                 )}
               </div>
 
-              <p className="text-sm text-warn-700">{suggestion.alert_text}</p>
+              <p className="text-sm text-warn-700">
+                {suggestion.alert_text}
+              </p>
 
               {actions.length > 0 && (
                 <ul className="list-disc space-y-1 pl-5 text-sm text-ink-900">
@@ -153,22 +194,31 @@ export default function AiSuggestions() {
               )}
 
               <p className="text-xs text-ink-500">
-                Proposée le {formatDayTime(suggestion.created_at)} · Vous gardez la décision : validez ou
-                rejetez cette suggestion.
+                Proposée le {formatDayTime(suggestion.created_at)} · Vous gardez
+                la décision : validez ou rejetez cette suggestion.
               </p>
             </div>
 
             <div className="flex shrink-0 flex-wrap gap-2">
-              <Button icon={Check} onClick={() => decide(suggestion, "validee")} disabled={busy}>
-                {isPending && pending.status === "validee" ? "Validation…" : "Valider"}
+              <Button
+                icon={Check}
+                onClick={() => decide(suggestion, "validee")}
+                disabled={busy}
+              >
+                {isPending && pending.status === "validee"
+                  ? "Validation…"
+                  : "Valider"}
               </Button>
+
               <Button
                 variant="secondary"
                 icon={X}
                 onClick={() => decide(suggestion, "rejetee")}
                 disabled={busy}
               >
-                {isPending && pending.status === "rejetee" ? "Rejet…" : "Rejeter"}
+                {isPending && pending.status === "rejetee"
+                  ? "Rejet…"
+                  : "Rejeter"}
               </Button>
             </div>
           </article>
