@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 import { Droplet, Plus, WifiOff } from "lucide-react";
 import { useReducedMotion } from "motion/react";
@@ -234,7 +235,10 @@ export default function Stocks() {
           id="publier-demande"
           className="scroll-mt-6"
         >
-          <PublishNeedForm initialNeed={initialNeed} />
+          <PublishNeedForm
+            initialNeed={initialNeed}
+            defaultCity={user?.center?.city ?? ""}
+          />
         </div>
       </div>
 

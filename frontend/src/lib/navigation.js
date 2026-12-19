@@ -78,17 +78,26 @@ export const MANAGER_NAV = [
   },
 ];
 
+
 /** Personnel médical. */
 export const STAFF_NAV = [
   {
     to: "/personnel",
-    label: "Rendez-vous",
-    short: "RDV",
-    icon: CalendarDays,
+    label: "Accueil",
+    short: "Accueil",
+    icon: House,
     end: true,
     mobile: true,
   },
+  {
+    to: "/personnel/rendez-vous",
+    label: "Rendez-vous",
+    short: "RDV",
+    icon: CalendarDays,
+    mobile: true,
+  },
 ];
+
 
 /** Administrateur. */
 export const ADMIN_NAV = [

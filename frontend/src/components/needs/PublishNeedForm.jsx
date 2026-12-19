@@ -39,6 +39,12 @@ const EMPTY_FORM = {
   message: "",
 };
 
+// Créer un formulaire vide en conservant la ville du centre.
+const createEmptyForm = (city = "") => ({
+  ...EMPTY_FORM,
+  city,
+});
+
 /** Validation des champs avant l'envoi à Laravel. */
 function validate(form) {
   const errors = {};
@@ -100,8 +106,9 @@ export default function PublishNeedForm({
   onPublished,
   className = "",
   initialNeed = null,
+  defaultCity = "",
 }) {
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => createEmptyForm(defaultCity));
   const [touched, setTouched] = useState({});
   const [serverErrors, setServerErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -150,6 +157,15 @@ export default function PublishNeedForm({
   const city = form.city.trim();
   const canCount = Boolean(form.blood_group) && city !== "";
   const countKey = canCount ? `${form.blood_group}|${city}` : null;
+
+  // Garder la ville du centre même si les données utilisateur arrivent après le montage.
+  useEffect(() => {
+    if (!defaultCity || !MOROCCAN_CITIES.includes(defaultCity)) return;
+
+    setForm((previous) =>
+      previous.city ? previous : { ...previous, city: defaultCity },
+    );
+  }, [defaultCity]);
 
   useEffect(() => {
     if (!countKey) return undefined;
@@ -295,7 +311,7 @@ export default function PublishNeedForm({
     handledInitialNeedId.current = initialNeed.id;
 
     const prefilledForm = {
-      ...EMPTY_FORM,
+      ...createEmptyForm(defaultCity),
       blood_group: initialNeed.blood_group,
       quantity: String(initialNeed.quantity),
       urgency: initialNeed.urgency,
@@ -309,7 +325,7 @@ export default function PublishNeedForm({
     setIsPrefilled(true);
 
     generateMessage(prefilledForm);
-  }, [initialNeed, generateMessage]);
+  }, [initialNeed, defaultCity, generateMessage]);
 
   // US8 : confirmation si un message est déjà écrit.
   function requestGenerate() {
@@ -328,11 +344,11 @@ export default function PublishNeedForm({
     generateMessage();
   }
 
-  // N4 : annuler le pré-remplissage.
+  // N4 : annuler le pré-remplissage en conservant la ville du centre.
   function cancelPrefill() {
     if (busyRef.current) return;
 
-    setForm({ ...EMPTY_FORM });
+    setForm(createEmptyForm(defaultCity));
     setTouched({});
     setServerErrors({});
     setEligible({ key: null, count: null, failed: false });
@@ -410,7 +426,7 @@ export default function PublishNeedForm({
         `Demande publiée — ${alertedText(need.notified_count)}`,
       );
 
-      setForm({ ...EMPTY_FORM });
+      setForm(createEmptyForm(defaultCity));
       setTouched({});
       setEligible({ key: null, count: null, failed: false });
       setDraft(null);
