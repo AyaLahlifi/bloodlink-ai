@@ -7,6 +7,7 @@ use App\Http\Resources\SlotResource;
 use App\Models\BloodRequest;
 use App\Models\Campaign;
 use App\Models\Slot;
+use App\Services\EligibilityService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
@@ -22,8 +23,9 @@ class SlotController extends Controller
      * ?campaign_id=3 : seulement les créneaux de cette campagne, jusqu'à son dernier jour
      * (le bouton « Participer » de la page /campagnes, T7).
      * Les créneaux complets sont renvoyés avec remaining = 0 : le front les grise.
+     * meta.can_book vaut false tant que le donneur n'est pas éligible (réservation refusée en 422).
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request, EligibilityService $eligibility): AnonymousResourceCollection
     {
         $filters = $request->validate([
             'center_id' => ['sometimes', 'integer', 'exists:centers,id'],
@@ -46,6 +48,13 @@ class SlotController extends Controller
             ->orderBy('starts_at')
             ->get();
 
-        return SlotResource::collection($slots);
+        // Le front grise « Réserver » quand can_book vaut false et affiche next_possible_date
+        $donor = $request->user()->load('donorProfile');
+        $reason = $eligibility->ineligibilityReason($donor, now());
+
+        return SlotResource::collection($slots)->additional(['meta' => [
+            'can_book' => $reason === null,
+            'next_possible_date' => $reason === 'delai' ? $eligibility->nextPossibleDate($donor)?->toDateString() : null,
+        ]]);
     }
 }

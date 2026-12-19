@@ -99,7 +99,7 @@ test('un donneur non éligible reçoit une erreur 422 avec la date du prochain d
 
     $this->postJson('/api/appointments', ['slot_id' => $slot->id])
         ->assertUnprocessable()
-        ->assertJsonPath('errors.slot_id.0', 'Vous ne pouvez pas encore donner à cette date. Prochain don possible le '
+        ->assertJsonPath('errors.slot_id.0', 'Vous n\'êtes pas encore éligible au don. Prochain don possible le '
             .$lastDonation->copy()->startOfDay()->addDays(84)->format('d/m/Y').'.');
 
     expect(Appointment::count())->toBe(0);

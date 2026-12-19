@@ -23,3 +23,17 @@ body {
   color: var(--color-ink-900);
   font-family: var(--font-sans);
 }
+
+
+/* Harmonisation des champs remplis automatiquement par le navigateur */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-text-fill-color: #14262e !important;
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+  caret-color: #14262e;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
