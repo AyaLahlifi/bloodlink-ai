@@ -1,0 +1,510 @@
+diff -ruN a/backend/app/Enums/NotificationType.php b/backend/app/Enums/NotificationType.php
+--- a/backend/app/Enums/NotificationType.php	2026-12-19 22:37:23.862782791 +0000
++++ b/backend/app/Enums/NotificationType.php	2026-12-19 22:37:23.889982414 +0000
+@@ -5,6 +5,8 @@
+ enum NotificationType: string
+ {
+     case NeedAlert = 'alerte_besoin';
++    // Donneur momentanément non éligible : on lui demande de prévenir ses proches du même groupe
++    case NeedRelay = 'relais_besoin';
+     case AppointmentConfirmation = 'confirmation_rdv';
+     case AppointmentReminder = 'rappel_rdv';
+     case AppointmentCancellation = 'annulation_rdv';
+diff -ruN a/backend/app/Http/Controllers/Api/AppointmentController.php b/backend/app/Http/Controllers/Api/AppointmentController.php
+--- a/backend/app/Http/Controllers/Api/AppointmentController.php	2026-12-19 22:37:23.863121881 +0000
++++ b/backend/app/Http/Controllers/Api/AppointmentController.php	2026-12-19 22:37:23.890298331 +0000
+@@ -39,7 +39,7 @@
+ 
+     /**
+      * Réserve une place. Refus (422) si : créneau passé ou complet, donneur non éligible
+-     * à cette date, rendez-vous déjà prévu, ou demande liée close / d'un autre centre.
++     * aujourd'hui (délai depuis le dernier don) ou à la date du créneau, rendez-vous déjà prévu, ou demande liée close / d'un autre centre.
+      */
+     public function store(Request $request, EligibilityService $eligibility): JsonResponse
+     {
+@@ -68,11 +68,15 @@
+             }
+         }
+ 
+-        // Règles fixes de Laravel (US12) : âge et délai depuis le dernier don, à la date du créneau
+-        if (! $eligibility->isEligible($donor, $slot->starts_at)) {
+-            $next = $eligibility->nextPossibleDate($donor);
++        // Règles fixes de Laravel (US12) : un donneur non éligible AUJOURD'HUI ne peut rien réserver
++        // (don ou campagne), même pour un créneau lointain. Dès que son délai est écoulé, il réserve
++        // comme d'habitude. On vérifie aussi la date du créneau (ex. 65 ans atteints avant ce jour-là).
++        $reason = $eligibility->ineligibilityReason($donor, now())
++            ?? $eligibility->ineligibilityReason($donor, $slot->starts_at);
++        if ($reason !== null) {
++            $next = $reason === 'delai' ? $eligibility->nextPossibleDate($donor) : null;
+             $this->refuse('slot_id', $next
+-                ? 'Vous ne pouvez pas encore donner à cette date. Prochain don possible le '.$next->format('d/m/Y').'.'
++                ? "Vous n'êtes pas encore éligible au don. Prochain don possible le ".$next->format('d/m/Y').'.'
+                 : "Vous ne remplissez pas les conditions d'âge pour donner.");
+         }
+ 
+diff -ruN a/backend/app/Http/Controllers/Api/EligibilityController.php b/backend/app/Http/Controllers/Api/EligibilityController.php
+--- a/backend/app/Http/Controllers/Api/EligibilityController.php	2026-12-19 22:37:23.863508149 +0000
++++ b/backend/app/Http/Controllers/Api/EligibilityController.php	2026-12-19 22:37:23.890672850 +0000
+@@ -20,6 +20,8 @@
+ 
+         return response()->json([
+             'eligible' => $eligibility->isEligible($donor, now()),
++            // null si éligible ; 'delai' (dernier don trop récent), 'age' ou 'profil'
++            'reason' => $eligibility->ineligibilityReason($donor, now()),
+             'next_possible_date' => $next?->toDateString(),
+             'last_donation_at' => $last ? substr((string) $last, 0, 10) : null,
+         ]);
+diff -ruN a/backend/app/Http/Controllers/Api/SlotController.php b/backend/app/Http/Controllers/Api/SlotController.php
+--- a/backend/app/Http/Controllers/Api/SlotController.php	2026-12-19 22:37:23.863745991 +0000
++++ b/backend/app/Http/Controllers/Api/SlotController.php	2026-12-19 22:37:23.890930522 +0000
+@@ -7,6 +7,7 @@
+ use App\Models\BloodRequest;
+ use App\Models\Campaign;
+ use App\Models\Slot;
++use App\Services\EligibilityService;
+ use Illuminate\Http\Request;
+ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+ 
+@@ -22,8 +23,9 @@
+      * ?campaign_id=3 : seulement les créneaux de cette campagne, jusqu'à son dernier jour
+      * (le bouton « Participer » de la page /campagnes, T7).
+      * Les créneaux complets sont renvoyés avec remaining = 0 : le front les grise.
++     * meta.can_book vaut false tant que le donneur n'est pas éligible (réservation refusée en 422).
+      */
+-    public function index(Request $request): AnonymousResourceCollection
++    public function index(Request $request, EligibilityService $eligibility): AnonymousResourceCollection
+     {
+         $filters = $request->validate([
+             'center_id' => ['sometimes', 'integer', 'exists:centers,id'],
+@@ -46,6 +48,13 @@
+             ->orderBy('starts_at')
+             ->get();
+ 
+-        return SlotResource::collection($slots);
++        // Le front grise « Réserver » quand can_book vaut false et affiche next_possible_date
++        $donor = $request->user()->load('donorProfile');
++        $reason = $eligibility->ineligibilityReason($donor, now());
++
++        return SlotResource::collection($slots)->additional(['meta' => [
++            'can_book' => $reason === null,
++            'next_possible_date' => $reason === 'delai' ? $eligibility->nextPossibleDate($donor)?->toDateString() : null,
++        ]]);
+     }
+ }
+\ No newline at end of file
+diff -ruN a/backend/app/Jobs/NotifyEligibleDonors.php b/backend/app/Jobs/NotifyEligibleDonors.php
+--- a/backend/app/Jobs/NotifyEligibleDonors.php	2026-12-19 22:37:23.864479966 +0000
++++ b/backend/app/Jobs/NotifyEligibleDonors.php	2026-12-19 22:37:23.891659103 +0000
+@@ -6,12 +6,15 @@
+ use App\Models\BloodRequest;
+ use App\Models\Notification;
+ use App\Services\EligibilityService;
++use Carbon\CarbonInterface;
+ use Illuminate\Contracts\Queue\ShouldQueue;
+ use Illuminate\Foundation\Queue\Queueable;
+ 
+ /**
+  * Crée une alerte « alerte_besoin » pour chaque donneur éligible à une demande (US12),
+- * puis met à jour notified_count. Relancer le job ne crée pas de doublon.
++ * puis met à jour notified_count. Les donneurs du même groupe momentanément non éligibles
++ * reçoivent à la place un message « relais_besoin » (prévenir leurs proches). Ce message n'est pas
++ * compté dans notified_count. Relancer le job ne crée pas de doublon.
+  */
+ class NotifyEligibleDonors implements ShouldQueue
+ {
+@@ -42,8 +45,35 @@
+                 }
+             });
+ 
++        // Donneurs du même groupe qui ne peuvent pas donner pour le moment : on leur demande de passer le mot.
++        // Après les alertes : ceux qui seront éligibles avant la date limite ont déjà leur alerte.
++        $eligibility->relayDonorsFor($need)
++            ->with('donorProfile')
++            ->select('users.id')
++            ->chunkById(200, function ($donors) use ($need, $eligibility) {
++                foreach ($donors as $donor) {
++                    Notification::firstOrCreate(
++                        ['user_id' => $donor->id, 'blood_request_id' => $need->id],
++                        ['type' => NotificationType::NeedRelay, 'message' => $this->relayMessage($need, $eligibility->nextPossibleDate($donor))],
++                    );
++                }
++            });
++
+         $need->update([
+             'notified_count' => $need->notifications()->where('type', NotificationType::NeedAlert)->count(),
+         ]);
+     }
+-}
+\ No newline at end of file
++
++    private function relayMessage(BloodRequest $need, ?CarbonInterface $nextPossibleDate): string
++    {
++        return sprintf(
++            "Besoin urgent de sang %s au %s (%s) avant le %s. Vous ne pouvez pas donner pour le moment%s, mais vous pouvez aider : prévenez vos proches du groupe %s, ils peuvent peut-être donner.",
++            $need->blood_group->value,
++            $need->center->name,
++            $need->city,
++            $need->deadline_at->format('d/m/Y à H:i'),
++            $nextPossibleDate ? ' (prochain don possible le '.$nextPossibleDate->format('d/m/Y').')' : '',
++            $need->blood_group->value,
++        );
++    }
++}
+diff -ruN a/backend/app/Services/EligibilityService.php b/backend/app/Services/EligibilityService.php
+--- a/backend/app/Services/EligibilityService.php	2026-12-19 22:37:23.865427965 +0000
++++ b/backend/app/Services/EligibilityService.php	2026-12-19 22:37:23.892571705 +0000
+@@ -37,9 +37,7 @@
+         $rules = config('bloodlink.eligibility');
+         $deadline = CarbonImmutable::instance($deadline);
+ 
+-        $groups = $rules['matching'] === 'compatible'
+-            ? $rules['compatible_donors'][$bloodGroup]
+-            : [$bloodGroup];
++        $groups = $this->matchingGroups($bloodGroup);
+ 
+         return User::query()
+             ->where('role', Role::Donor)                                                       // 1
+@@ -62,6 +60,56 @@
+     }
+ 
+     /**
++     * Donneurs à qui demander de « passer le mot » pour une demande publiée : même groupe (et même
++     * ville si l'option est activée), alertes activées, âge requis, déjà donnés, mais PAS encore
++     * éligibles aujourd'hui (délai depuis le dernier don). Ceux qui seront éligibles avant la date
++     * limite reçoivent déjà l'alerte normale (eligibleDonorsFor) : on les exclut ici, et on exclut
++     * aussi quiconque a déjà une notification pour cette demande.
++     *
++     * @return Builder<User>
++     */
++    public function relayDonorsFor(BloodRequest $need): Builder
++    {
++        $rules = config('bloodlink.eligibility');
++        $today = CarbonImmutable::now();
++
++        return User::query()
++            ->where('role', Role::Donor)
++            ->whereHas('donorProfile', fn (Builder $profile) => $profile
++                ->where('alerts_enabled', true)
++                ->whereIn('blood_group', $this->matchingGroups($need->blood_group->value))
++                ->where('birth_date', '<=', $today->subYears($rules['min_age'])->toDateString())
++                ->where('birth_date', '>', $today->subYears($rules['max_age'] + 1)->toDateString()))
++            ->whereHas('donations')
++            ->where(function (Builder $query) use ($rules, $today) {
++                // Non éligible aujourd'hui : un don plus récent que (aujourd'hui - délai), délai selon le sexe
++                foreach ($rules['min_days_between_donations'] as $sex => $days) {
++                    $limit = $today->subDays($days)->toDateString();
++                    $query->orWhere(fn (Builder $bySex) => $bySex
++                        ->whereHas('donorProfile', fn (Builder $profile) => $profile->where('sex', $sex))
++                        ->whereHas('donations', fn (Builder $donation) => $donation->where('donated_at', '>', $limit)));
++                }
++            })
++            ->when($rules['same_city_only'] && $need->city, fn (Builder $query) => $query->where('city', $need->city))
++            ->whereDoesntHave('notifications', fn (Builder $query) => $query->where('blood_request_id', $need->id));
++    }
++
++    /**
++     * Groupes sanguins des donneurs qui peuvent répondre à une demande de ce groupe
++     * (même groupe, ou table de compatibilité selon config).
++     *
++     * @return array<int, string>
++     */
++    private function matchingGroups(string $bloodGroup): array
++    {
++        $rules = config('bloodlink.eligibility');
++
++        return $rules['matching'] === 'compatible'
++            ? $rules['compatible_donors'][$bloodGroup]
++            : [$bloodGroup];
++    }
++
++    /**
+      * Date à partir de laquelle le donneur peut redonner (null s'il n'a jamais donné).
+      */
+     public function nextPossibleDate(User $donor): ?CarbonImmutable
+@@ -84,19 +132,28 @@
+      */
+     public function isEligible(User $donor, CarbonInterface $date): bool
+     {
++        return $this->ineligibilityReason($donor, $date) === null;
++    }
++
++    /**
++     * Pourquoi le donneur ne peut pas donner à cette date : null s'il le peut,
++     * 'delai' (dernier don trop récent : voir nextPossibleDate), 'age' ou 'profil' (pas de profil donneur).
++     */
++    public function ineligibilityReason(User $donor, CarbonInterface $date): ?string
++    {
+         $profile = $donor->donorProfile;
+ 
+         if ($donor->role !== Role::Donor || $profile === null) {
+-            return false;
++            return 'profil';
+         }
+ 
+         $age = (int) $profile->birth_date->diffInYears($date);
+         if ($age < config('bloodlink.eligibility.min_age') || $age > config('bloodlink.eligibility.max_age')) {
+-            return false;
++            return 'age';
+         }
+ 
+         $next = $this->nextPossibleDate($donor);
+ 
+-        return $next === null || $next->lessThanOrEqualTo($date);
++        return $next === null || $next->lessThanOrEqualTo($date) ? null : 'delai';
+     }
+-}
+\ No newline at end of file
++}
+diff -ruN a/backend/tests/Feature/AppointmentTest.php b/backend/tests/Feature/AppointmentTest.php
+--- a/backend/tests/Feature/AppointmentTest.php	2026-12-19 22:37:23.870289378 +0000
++++ b/backend/tests/Feature/AppointmentTest.php	2026-12-19 22:37:23.897351942 +0000
+@@ -99,7 +99,7 @@
+ 
+     $this->postJson('/api/appointments', ['slot_id' => $slot->id])
+         ->assertUnprocessable()
+-        ->assertJsonPath('errors.slot_id.0', 'Vous ne pouvez pas encore donner à cette date. Prochain don possible le '
++        ->assertJsonPath('errors.slot_id.0', 'Vous n\'êtes pas encore éligible au don. Prochain don possible le '
+             .$lastDonation->copy()->startOfDay()->addDays(84)->format('d/m/Y').'.');
+ 
+     expect(Appointment::count())->toBe(0);
+diff -ruN a/backend/tests/Feature/EligibilityTest.php b/backend/tests/Feature/EligibilityTest.php
+--- a/backend/tests/Feature/EligibilityTest.php	2026-12-19 22:37:23.871084128 +0000
++++ b/backend/tests/Feature/EligibilityTest.php	2026-12-19 22:37:23.898134894 +0000
+@@ -49,7 +49,7 @@
+ 
+     publishOPositive()->assertCreated()->assertJsonPath('notified_count', 1);
+ 
+-    $alert = Notification::sole();
++    $alert = Notification::where('type', NotificationType::NeedAlert)->sole();
+     expect($alert->user_id)->toBe($this->amine->id)
+         ->and($alert->type)->toBe(NotificationType::NeedAlert)
+         ->and($alert->message)->toContain('O+')->toContain('Centre de Casablanca');
+@@ -58,7 +58,7 @@
+ test('Salma n\'est pas alertée : dernier don trop récent', function () {
+     Sanctum::actingAs($this->manager);
+     publishOPositive();
+-    expect(Notification::where('user_id', $this->salma->id)->exists())->toBeFalse();
++    expect(Notification::where('user_id', $this->salma->id)->where('type', NotificationType::NeedAlert)->exists())->toBeFalse();
+ });
+ 
+ test('Youssef n\'est pas alerté : mauvais groupe', function () {
+@@ -96,7 +96,9 @@
+ 
+     NotifyEligibleDonors::dispatchSync($need);
+ 
+-    expect(Notification::count())->toBe(1)
++    // 1 alerte (Amine) + 1 message de relais (Salma) ; notified_count ne compte que les alertes
++    expect(Notification::count())->toBe(2)
++        ->and(Notification::where('type', NotificationType::NeedAlert)->count())->toBe(1)
+         ->and($need->refresh()->notified_count)->toBe(1);
+ });
+ 
+diff -ruN a/backend/tests/Feature/IneligibleDonorTest.php b/backend/tests/Feature/IneligibleDonorTest.php
+--- a/backend/tests/Feature/IneligibleDonorTest.php	1970-01-01 00:00:00.000000000 +0000
++++ b/backend/tests/Feature/IneligibleDonorTest.php	2026-12-19 22:37:23.898582690 +0000
+@@ -0,0 +1,173 @@
++<?php
++
++use App\Enums\BloodGroup;
++use App\Enums\NotificationType;
++use App\Enums\Sex;
++use App\Jobs\NotifyEligibleDonors;
++use App\Models\Appointment;
++use App\Models\BloodRequest;
++use App\Models\Campaign;
++use App\Models\Center;
++use App\Models\Donation;
++use App\Models\DonorProfile;
++use App\Models\Notification;
++use App\Models\Slot;
++use App\Models\User;
++use Laravel\Sanctum\Sanctum;
++
++/**
++ * Donneur O+ de Casablanca ; $lastDonation = date du dernier don (null = jamais donné).
++ */
++function pauseDonor(?string $lastDonation, Sex $sex = Sex::Female, array $profile = [], string $city = 'Casablanca'): User
++{
++    $donor = User::factory()->create(['city' => $city]);
++    DonorProfile::factory()->create(['user_id' => $donor->id, 'blood_group' => BloodGroup::OPositive, 'sex' => $sex] + $profile);
++
++    if ($lastDonation !== null) {
++        Donation::factory()->create(['user_id' => $donor->id, 'blood_group' => BloodGroup::OPositive, 'donated_at' => $lastDonation]);
++    }
++
++    return $donor;
++}
++
++beforeEach(function () {
++    $this->center = Center::factory()->create(['name' => 'Centre de Casablanca', 'city' => 'Casablanca']);
++    // Femme ayant donné il y a 3 semaines : délai de 84 jours, donc non éligible pendant encore ~63 jours
++    $this->pausedDonor = pauseDonor(now()->subWeeks(3)->toDateString());
++});
++
++// --- Réservation bloquée pendant la pause ---
++
++test('un donneur en pause ne peut pas réserver, même un créneau lointain', function () {
++    $farSlot = Slot::factory()->create(['center_id' => $this->center->id, 'starts_at' => now()->addDays(100)->setTime(9, 30), 'ends_at' => now()->addDays(100)->setTime(10, 0)]);
++    Sanctum::actingAs($this->pausedDonor);
++
++    $this->postJson('/api/appointments', ['slot_id' => $farSlot->id])
++        ->assertUnprocessable()
++        ->assertJsonPath('errors.slot_id.0', 'Vous n\'êtes pas encore éligible au don. Prochain don possible le '
++            .now()->subWeeks(3)->startOfDay()->addDays(84)->format('d/m/Y').'.');
++
++    expect(Appointment::count())->toBe(0);
++});
++
++test('un donneur en pause ne peut pas participer à une campagne', function () {
++    $campaign = Campaign::create([
++        'center_id' => $this->center->id, 'title' => 'Collecte de fin d\'année', 'location' => 'Casablanca',
++        'starts_on' => now()->toDateString(), 'ends_on' => now()->addDays(3)->toDateString(),
++    ]);
++    $slot = Slot::factory()->create(['center_id' => $this->center->id, 'campaign_id' => $campaign->id]);
++    Sanctum::actingAs($this->pausedDonor);
++
++    $this->postJson('/api/appointments', ['slot_id' => $slot->id])->assertUnprocessable();
++
++    expect(Appointment::count())->toBe(0);
++});
++
++test('la pause terminée, le donneur réserve comme d\'habitude', function () {
++    Sanctum::actingAs($this->pausedDonor);
++
++    // 84 jours après le don d'il y a 3 semaines : il reste 63 jours
++    $this->travel(64)->days();
++    $slot = Slot::factory()->create(['center_id' => $this->center->id]);
++
++    $this->postJson('/api/appointments', ['slot_id' => $slot->id])->assertCreated();
++});
++
++test('GET /slots indique si le donneur peut réserver', function () {
++    Slot::factory()->create(['center_id' => $this->center->id]);
++
++    Sanctum::actingAs($this->pausedDonor);
++    $this->getJson('/api/slots')
++        ->assertOk()
++        ->assertJsonPath('meta.can_book', false)
++        ->assertJsonPath('meta.next_possible_date', now()->subWeeks(3)->startOfDay()->addDays(84)->toDateString());
++
++    Sanctum::actingAs(pauseDonor(now()->subMonths(6)->toDateString()));
++    $this->getJson('/api/slots')
++        ->assertOk()
++        ->assertJsonPath('meta.can_book', true)
++        ->assertJsonPath('meta.next_possible_date', null);
++});
++
++test('/my/eligibility donne la raison de la pause', function () {
++    Sanctum::actingAs($this->pausedDonor);
++    $this->getJson('/api/my/eligibility')->assertOk()->assertJsonPath('eligible', false)->assertJsonPath('reason', 'delai');
++
++    Sanctum::actingAs(pauseDonor(now()->subMonths(6)->toDateString()));
++    $this->getJson('/api/my/eligibility')->assertOk()->assertJsonPath('eligible', true)->assertJsonPath('reason', null);
++});
++
++// --- Message « passez le mot » ---
++
++function publishNeed(string $group = 'O+'): BloodRequest
++{
++    Sanctum::actingAs(User::factory()->manager(test()->center)->create());
++    test()->postJson('/api/needs', ['blood_group' => $group, 'quantity' => 5, 'urgency' => '24h'])->assertCreated();
++
++    return BloodRequest::latest('id')->firstOrFail();
++}
++
++test('un donneur en pause du même groupe reçoit un message pour prévenir ses proches', function () {
++    $need = publishNeed();
++
++    $relay = Notification::where('user_id', $this->pausedDonor->id)->sole();
++    expect($relay->type)->toBe(NotificationType::NeedRelay)
++        ->and($relay->blood_request_id)->toBe($need->id)
++        ->and($relay->message)->toContain('prévenez vos proches')
++        ->and($relay->message)->toContain(now()->subWeeks(3)->startOfDay()->addDays(84)->format('d/m/Y'));
++});
++
++test('le message de relais ne compte pas dans notified_count', function () {
++    $eligible = pauseDonor(now()->subMonths(6)->toDateString(), Sex::Male);
++    $need = publishNeed();
++
++    expect($need->notified_count)->toBe(1)
++        ->and(Notification::where('user_id', $eligible->id)->sole()->type)->toBe(NotificationType::NeedAlert);
++});
++
++test('pas de message de relais : autre groupe, autre ville, alertes coupées, jamais donné, trop âgé', function () {
++    $otherGroup = User::factory()->create(['city' => 'Casablanca']);
++    DonorProfile::factory()->create(['user_id' => $otherGroup->id, 'blood_group' => BloodGroup::APositive, 'sex' => Sex::Female]);
++    Donation::factory()->create(['user_id' => $otherGroup->id, 'donated_at' => now()->subWeeks(3)->toDateString()]);
++
++    $others = [
++        $otherGroup,
++        pauseDonor(now()->subWeeks(3)->toDateString(), city: 'Rabat'),
++        pauseDonor(now()->subWeeks(3)->toDateString(), profile: ['alerts_enabled' => false]),
++        pauseDonor(null),
++        pauseDonor(now()->subWeeks(3)->toDateString(), profile: ['birth_date' => now()->subYears(70)->toDateString()]),
++    ];
++
++    publishNeed();
++
++    expect(Notification::whereIn('user_id', collect($others)->pluck('id'))->exists())->toBeFalse();
++});
++
++test('un donneur qui sera éligible avant la date limite reçoit l\'alerte, pas le relais', function () {
++    // Dernier don il y a 83 jours (femme, délai 84) : éligible demain, donc avant la date limite de 24 h
++    $soon = pauseDonor(now()->subDays(83)->toDateString());
++
++    publishNeed();
++
++    expect(Notification::where('user_id', $soon->id)->sole()->type)->toBe(NotificationType::NeedAlert);
++});
++
++test('relancer l\'envoi ne crée pas de doublon de relais', function () {
++    $need = publishNeed();
++
++    NotifyEligibleDonors::dispatchSync($need);
++
++    expect(Notification::where('user_id', $this->pausedDonor->id)->count())->toBe(1);
++});
++
++test('le message de relais apparaît dans la cloche du donneur en pause', function () {
++    publishNeed();
++
++    Sanctum::actingAs($this->pausedDonor);
++    $this->getJson('/api/my/notifications')
++        ->assertOk()
++        ->assertJsonCount(1, 'data')
++        ->assertJsonPath('data.0.type', 'relais_besoin')
++        ->assertJsonPath('data.0.blood_request.blood_group', 'O+')
++        ->assertJsonPath('meta.unread_count', 1);
++});
+diff -ruN a/docs/API.md b/docs/API.md
+--- a/docs/API.md	2026-12-19 22:37:23.871844792 +0000
++++ b/docs/API.md	2026-12-19 22:37:23.898848861 +0000
+@@ -53,11 +53,11 @@
+ 
+ | Statut | Méthode | Route | Rôle | Corps → Réponse |
+ | ------ | ------- | ----- | ---- | --------------- |
+-| ✅ | GET | `/my/notifications?page=` | donneur | → liste paginée, non lues d'abord puis les plus récentes : `{ data: [{id, type, message, blood_request, appointment, read_at, created_at}], meta: {current_page, last_page, total, unread_count} }`. `blood_request` a le même format que dans `/needs` (avec `center`, sans `bookings_count`) ; `appointment` vaut `{id, status, reserved_at}` pour les confirmations et annulations de RDV, sinon `null`. Types : `alerte_besoin`, `confirmation_rdv`, `rappel_rdv`, `annulation_rdv` |
++| ✅ | GET | `/my/notifications?page=` | donneur | → liste paginée, non lues d'abord puis les plus récentes : `{ data: [{id, type, message, blood_request, appointment, read_at, created_at}], meta: {current_page, last_page, total, unread_count} }`. `blood_request` a le même format que dans `/needs` (avec `center`, sans `bookings_count`) ; `appointment` vaut `{id, status, reserved_at}` pour les confirmations et annulations de RDV, sinon `null`. Types : `alerte_besoin`, `relais_besoin` (donneur du même groupe momentanément non éligible : « prévenez vos proches », pas de réservation possible), `confirmation_rdv`, `rappel_rdv`, `annulation_rdv` |
+ | ✅ | PATCH | `/my/notifications/{id}/read` | donneur | → 204 (404 si la notification appartient à un autre donneur ; une 2ᵉ lecture garde la date de la 1ʳᵉ) |
+ | ✅ | PATCH | `/my/notifications/read-all` | donneur | → 204 (marque toutes ses notifications non lues comme lues) |
+-| ✅ | GET | `/my/eligibility` | donneur | → `{eligible, next_possible_date, last_donation_at}` |
+-| ✅ | GET | `/slots?center_id=&blood_request_id=&campaign_id=` | donneur | → créneaux à venir triés par date : `[{id, starts_at, ends_at, capacity, remaining, center:{id, name, city, address}, campaign:{id, title, location} \| null}]`. Sans filtre : 14 prochains jours. Avec `blood_request_id` : centre de la demande, jusqu'à sa date limite. Avec `campaign_id` (T7, bouton « Participer ») : seulement les créneaux de la campagne, jusqu'à son dernier jour ; liste vide si elle n'a pas encore de créneau ; 422 si la campagne n'existe pas. Créneau complet = `remaining: 0` |
++| ✅ | GET | `/my/eligibility` | donneur | → `{eligible, reason, next_possible_date, last_donation_at}`. `reason` : `null` si éligible, sinon `delai` (dernier don trop récent), `age` ou `profil` |
++| ✅ | GET | `/slots?center_id=&blood_request_id=&campaign_id=` | donneur | → créneaux à venir triés par date : `[{id, starts_at, ends_at, capacity, remaining, center:{id, name, city, address}, campaign:{id, title, location} \| null}]`. Sans filtre : 14 prochains jours. Avec `blood_request_id` : centre de la demande, jusqu'à sa date limite. Avec `campaign_id` (T7, bouton « Participer ») : seulement les créneaux de la campagne, jusqu'à son dernier jour ; liste vide si elle n'a pas encore de créneau ; 422 si la campagne n'existe pas. Créneau complet = `remaining: 0`. `meta: {can_book, next_possible_date}` : `can_book` vaut `false` tant que le donneur n'est pas éligible (la réservation d'un don **ou** d'une campagne est alors refusée en 422, même pour un créneau lointain) ; `next_possible_date` = date à partir de laquelle il pourra réserver (`null` sinon) |
+ | ✅ | POST | `/appointments` | donneur | `{slot_id, blood_request_id?}` → 201 + RDV `{id, status, reserved_at, can_cancel, slot, blood_request}`. 422 sur `slot_id` si passé, complet, non éligible (« Prochain don possible le jj/mm/aaaa ») ou RDV déjà à venir ; 422 sur `blood_request_id` si demande close |
+ | ✅ | PATCH | `/appointments/{id}/cancel` | donneur | → RDV avec `status: "annule"`. 404 si ce n'est pas le sien, 422 s'il est passé ou déjà annulé |
+ | ✅ | GET | `/my/appointments` | donneur | → `[RDV]` du plus récent au plus ancien. Le front sépare « à venir » / « passés » avec `slot.starts_at` et affiche « Annuler » si `can_cancel`. Statuts : `en_attente`, `confirme`, `annule`, `honore` |
+diff -ruN a/docs/eligibilite-notifications.md b/docs/eligibilite-notifications.md
+--- a/docs/eligibilite-notifications.md	2026-12-19 22:37:23.874519721 +0000
++++ b/docs/eligibilite-notifications.md	2026-12-19 22:37:23.902202629 +0000
+@@ -97,3 +97,10 @@
+ - la publication d'une demande crée exactement 1 notification pour Amine ;
+ - republier ou modifier la demande ne recrée pas de doublon ;
+ - un donneur non éligible reçoit une erreur 422 quand il essaie de réserver.
++
++
++## Donneur en pause (non éligible pour une période)
++
++- **Réservation bloquée** : `POST /api/appointments` refuse (422, champ `slot_id`) tout donneur non éligible **aujourd'hui**, pour un don comme pour une campagne, même si le créneau est lointain. Aucune tâche planifiée : l'accès revient tout seul quand `nextPossibleDate()` est atteinte.
++- **Message « passez le mot »** : à la publication d'une demande, `NotifyEligibleDonors` envoie une notification `relais_besoin` aux donneurs du même groupe (et de la même ville) dont les alertes sont activées, qui ont déjà donné, ont l'âge requis et **ne sont pas éligibles aujourd'hui**. Ceux qui seront éligibles avant la date limite reçoivent l'alerte normale (`alerte_besoin`) à la place. Le relais n'est pas compté dans `notified_count`.
++- `GET /api/slots` renvoie `meta.can_book` et `meta.next_possible_date` ; `GET /api/my/eligibility` renvoie `reason`.
