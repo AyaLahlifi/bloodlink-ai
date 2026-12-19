@@ -11,6 +11,7 @@ import { ROLES } from "../lib/roles";
 
 import Centers from "../pages/admin/Centers";
 import Users from "../pages/admin/Users";
+import AdminProfile from "../pages/admin/AdminProfile";
 import DevUi from "../pages/dev/DevUi";
 
 import BookAppointment from "../pages/donor/BookAppointment";
@@ -21,6 +22,7 @@ import Notifications from "../pages/donor/Notifications";
 import MyDonations from "../pages/donor/MyDonations";
 
 import CenterAppointments from "../pages/manager/CenterAppointments";
+import MedicalDashboard from "../pages/manager/MedicalDashboard";
 import CampaignsManager from "../pages/manager/Campaigns";
 import Dashboard from "../pages/manager/Dashboard";
 import Forecasts from "../pages/manager/Forecasts";
@@ -107,7 +109,11 @@ export default function AppRouter() {
       {/* Personnel médical */}
       <Route element={<ProtectedRoute roles={[ROLES.staff]} />}>
         <Route element={<ManagerLayout items={STAFF_NAV} sectionTitle={null} />}>
-          <Route path="/personnel" element={<CenterAppointments />} />
+          <Route path="/personnel" element={<MedicalDashboard />} />
+          <Route
+            path="/personnel/rendez-vous"
+            element={<CenterAppointments />}
+          />
         </Route>
       </Route>
 
@@ -116,6 +122,7 @@ export default function AppRouter() {
         <Route element={<AdminLayout />}>
           <Route path="/admin" element={<Users />} />
           <Route path="/admin/centres" element={<Centers />} />
+          <Route path="/admin/profil" element={<AdminProfile />} />
         </Route>
       </Route>
 

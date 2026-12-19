@@ -1,3 +1,4 @@
+
 import { useId } from "react";
 
 export default function Input({
@@ -14,7 +15,8 @@ export default function Input({
   const errorId = `${inputId}-error`;
 
   const describedByIds =
-    [describedBy, error ? errorId : null].filter(Boolean).join(" ") || undefined;
+    [describedBy, error ? errorId : null].filter(Boolean).join(" ") ||
+    undefined;
 
   const input = (
     <input
