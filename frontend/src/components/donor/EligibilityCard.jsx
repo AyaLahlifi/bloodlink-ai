@@ -1,86 +1,127 @@
-import { CircleAlert, CircleCheck } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  HeartHandshake,
+  CalendarClock,
+} from "lucide-react";
 import Card from "../ui/Card";
 
-// Date du jour au format AAAA-MM-JJ, dans le fuseau de l'utilisateur
-function todayIso() {
-  const now = new Date();
-  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-  return now.toISOString().slice(0, 10);
-}
-
-// « 2026-09-26 » (date seule renvoyée par Laravel) → « 26/09/2026 », sans conversion de fuseau
 function formatDate(value) {
-  const [year, month, day] = String(value).split("-");
-  return year && month && day ? `${day}/${month}/${year}` : String(value);
+  if (!value) return "";
+
+  const [year, month, day] = String(value).slice(0, 10).split("-");
+
+  return year && month && day
+    ? `${day}/${month}/${year}`
+    : String(value);
 }
 
-/**
- * Carte d'éligibilité du donneur (GET /my/eligibility).
- * - eligibility : { eligible, next_possible_date, last_donation_at } renvoyé par Laravel
- * Le titre dépend UNIQUEMENT de « eligible » (la raison d'une inéligibilité n'est pas devinée :
- * ce peut être le délai ou l'âge).
- * next_possible_date = dernier don + délai minimal : affichée comme un fait
- * (« le délai se termine / s'est terminé le … »), jamais comme une promesse de don.
- */
+function getReasonMessage(reason, nextPossibleDate) {
+  switch (reason) {
+    case "delai":
+      return nextPossibleDate
+        ? `Vous pourrez réserver un don à partir du ${formatDate(nextPossibleDate)}.`
+        : "Vous devez respecter un délai d'attente avant votre prochain don.";
+
+    case "age":
+      return "Votre âge ne permet actuellement pas de donner du sang. Contactez votre centre pour obtenir plus d'informations.";
+
+    case "profil":
+      return "Certaines informations de votre profil doivent être complétées ou vérifiées avant de pouvoir réserver.";
+
+    default:
+      return "Vous ne pouvez pas réserver un don actuellement. Rapprochez-vous de votre centre pour obtenir plus d'informations sur votre situation.";
+  }
+}
+
 export default function EligibilityCard({ eligibility }) {
-  const { eligible, next_possible_date: delayEnd, last_donation_at: lastDonation } = eligibility;
-  const delayIsFuture = Boolean(delayEnd) && delayEnd > todayIso();
+  const {
+    eligible,
+    reason,
+    next_possible_date: nextPossibleDate,
+    last_donation_at: lastDonation,
+  } = eligibility ?? {};
 
-  const tone = eligible
-    ? {
-        icon: CircleCheck,
-        circle: "bg-ok-50 text-ok-700",
-        title: "Vous pouvez donner",
-        detail: null,
-      }
-    : {
-        icon: CircleAlert,
-        circle: "bg-warn-50 text-warn-700",
-        title: "Vous ne pouvez pas donner pour le moment",
-        detail: "Rapprochez-vous de votre centre pour en savoir plus.",
-      };
+  const isEligible =
+    reason !== undefined ? reason === null : eligible === true;
 
-  const Icon = tone.icon;
+  const Icon = isEligible ? CircleCheck : CircleAlert;
 
   return (
     <Card as="section" aria-labelledby="eligibility-title">
       <div className="flex items-start gap-4">
         <span
           aria-hidden="true"
-          className={`flex size-12 shrink-0 items-center justify-center rounded-full ${tone.circle}`}
+          className={`flex size-12 shrink-0 items-center justify-center rounded-full ${
+            isEligible
+              ? "bg-ok-50 text-ok-700"
+              : "bg-warn-50 text-warn-700"
+          }`}
         >
           <Icon className="size-6" />
         </span>
+
         <div className="min-w-0 space-y-1">
-          <p className="text-sm font-medium text-ink-500">Mon éligibilité</p>
+          <p className="text-sm font-medium text-ink-500">
+            Mon éligibilité
+          </p>
+
           <h2 id="eligibility-title" className="text-xl font-bold text-ink-900">
-            {tone.title}
+            {isEligible
+              ? "Vous pouvez donner"
+              : "Vous ne pouvez pas donner pour le moment"}
           </h2>
-          {tone.detail && <p className="text-sm text-ink-500">{tone.detail}</p>}
+
+          {!isEligible && (
+            <p className="text-sm leading-relaxed text-ink-500">
+              {getReasonMessage(reason, nextPossibleDate)}
+            </p>
+          )}
         </div>
       </div>
 
-      <dl className="mt-5 space-y-1 border-t border-line pt-4 text-sm">
+      {!isEligible && (
+        <div className="mt-4 flex items-start gap-3 rounded-xl bg-blood-50 p-4">
+          <HeartHandshake
+            aria-hidden="true"
+            className="mt-0.5 size-5 shrink-0 text-blood-600"
+          />
+
+          <p className="text-sm leading-relaxed text-ink-700">
+            Même si vous ne pouvez pas donner pour le moment, vous pouvez
+            toujours aider en partageant les besoins en sang et les campagnes
+            de don avec votre entourage.
+          </p>
+        </div>
+      )}
+
+      <dl className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
         <div className="flex flex-wrap gap-x-2">
           <dt className="text-ink-500">Dernier don :</dt>
           <dd className="text-ink-900">
-            {lastDonation ? `le ${formatDate(lastDonation)}` : "aucun don enregistré"}
+            {lastDonation
+              ? `le ${formatDate(lastDonation)}`
+              : "aucun don enregistré"}
           </dd>
         </div>
-        {delayEnd && (
-          <div className="flex flex-wrap gap-x-2">
-            <dt className="text-ink-500">Délai depuis le dernier don :</dt>
-            <dd className="text-ink-900">
-              {delayIsFuture
-                ? `se termine le ${formatDate(delayEnd)}`
-                : `terminé depuis le ${formatDate(delayEnd)}`}
+
+        {nextPossibleDate && (
+          <div className="flex flex-wrap items-center gap-x-2">
+            <dt className="flex items-center gap-1.5 text-ink-500">
+              <CalendarClock aria-hidden="true" className="size-4" />
+              Prochaine date possible :
+            </dt>
+
+            <dd className="font-medium text-ink-900">
+              {formatDate(nextPossibleDate)}
             </dd>
           </div>
         )}
       </dl>
 
       <p className="mt-3 text-xs text-ink-500">
-        Indication calculée par BloodLink. Votre aptitude au don est toujours confirmée au centre.
+        Indication calculée par BloodLink. Votre aptitude au don est toujours
+        confirmée au centre.
       </p>
     </Card>
   );

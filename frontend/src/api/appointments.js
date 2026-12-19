@@ -5,9 +5,20 @@ import client from "./client";
 // US6 : Rendez-vous côté donneur
 // ==============================
 
-// Récupérer les créneaux disponibles
+// Récupérer les créneaux avec les informations d'éligibilité
+// Retour : { data: [...créneaux], meta: { can_book, next_possible_date } }
 export const getSlots = (filters = {}) =>
-  client.get("/slots", { params: filters }).then((response) => response.data);
+  client.get("/slots", { params: filters }).then((response) => {
+    const result = response.data;
+
+    return {
+      data: Array.isArray(result) ? result : result.data ?? [],
+      meta: result.meta ?? {
+        can_book: true,
+        next_possible_date: null,
+      },
+    };
+  });
 
 // Récupérer les rendez-vous du donneur connecté
 export const getMyAppointments = () =>

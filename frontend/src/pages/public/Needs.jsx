@@ -1,10 +1,12 @@
-
 import { useEffect, useState } from "react";
 import { Inbox, WifiOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+
 import { getNeeds } from "../../api/needs";
+import { getMyEligibility } from "../../api/donor";
 import { useAuth } from "../../context/auth";
 import { ROLES } from "../../lib/roles";
+
 import Stagger, { StaggerItem } from "../../components/motion/Stagger";
 import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
@@ -18,11 +20,13 @@ function NeedCardSkeleton() {
         <Skeleton rounded="rounded-full" className="size-14" />
         <Skeleton rounded="rounded-full" className="h-6 w-20" />
       </div>
+
       <div className="flex items-end justify-between gap-3">
         <div className="space-y-2">
           <Skeleton className="h-6 w-48" />
           <Skeleton className="h-4 w-24" />
         </div>
+
         <Skeleton className="h-9 w-24" />
       </div>
     </Card>
@@ -32,9 +36,14 @@ function NeedCardSkeleton() {
 export default function Needs() {
   const { user } = useAuth();
   const navigate = useNavigate();
+
+  const isDonor = user?.role === ROLES.donor;
+
   const [needs, setNeeds] = useState([]);
   const [status, setStatus] = useState("loading");
   const [attempt, setAttempt] = useState(0);
+
+  const [canBook, setCanBook] = useState(!isDonor);
 
   useEffect(() => {
     let active = true;
@@ -42,7 +51,14 @@ export default function Needs() {
     getNeeds()
       .then((data) => {
         if (!active) return;
-        setNeeds(Array.isArray(data) ? data : []);
+
+        const needsList = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.data)
+            ? data.data
+            : [];
+
+        setNeeds(needsList);
         setStatus("success");
       })
       .catch(() => {
@@ -54,15 +70,48 @@ export default function Needs() {
     };
   }, [attempt]);
 
+  useEffect(() => {
+    if (!isDonor) {
+      setCanBook(true);
+      return undefined;
+    }
+
+    let active = true;
+
+    // Bloquer la réservation pendant la vérification.
+    setCanBook(false);
+
+    getMyEligibility()
+      .then((data) => {
+        if (!active) return;
+
+        const eligible =
+          data?.reason !== undefined
+            ? data.reason === null
+            : data?.eligible === true;
+
+        setCanBook(eligible);
+      })
+      .catch(() => {
+        // En cas d'erreur, ne pas autoriser la réservation.
+        if (active) setCanBook(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isDonor]);
+
   const retry = () => {
     setStatus("loading");
     setAttempt((value) => value + 1);
   };
 
   let onReserve;
+
   if (!user) {
     onReserve = () => navigate("/login");
-  } else if (user.role === ROLES.donor) {
+  } else if (isDonor && canBook) {
     onReserve = (need) =>
       navigate(`/donneur/reserver?besoin=${need.id}`);
   }
@@ -73,19 +122,30 @@ export default function Needs() {
         <h1 className="text-3xl font-bold text-ink-900">
           Tous les besoins en sang
         </h1>
+
         <p className="mt-2 text-sm text-ink-500">
           Découvrez les besoins publiés par les centres de votre région.
         </p>
+
         {status === "success" && (
           <p className="mt-3 text-sm font-medium text-ink-600">
-            {needs.length} {needs.length > 1 ? "besoins disponibles" : "besoin disponible"}
+            {needs.length}{" "}
+            {needs.length > 1
+              ? "besoins disponibles"
+              : "besoin disponible"}
           </p>
         )}
       </div>
 
       {status === "loading" && (
-        <div role="status" className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          <span className="sr-only">Chargement des besoins...</span>
+        <div
+          role="status"
+          className="grid gap-5 md:grid-cols-2 lg:grid-cols-3"
+        >
+          <span className="sr-only">
+            Chargement des besoins...
+          </span>
+
           {Array.from({ length: 6 }, (_, index) => (
             <NeedCardSkeleton key={index} />
           ))}
@@ -114,7 +174,11 @@ export default function Needs() {
         <Stagger className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {needs.map((need) => (
             <StaggerItem key={need.id}>
-              <NeedCard need={need} onReserve={onReserve} />
+              <NeedCard
+                need={need}
+                canBook={!isDonor || canBook}
+                onReserve={onReserve}
+              />
             </StaggerItem>
           ))}
         </Stagger>
