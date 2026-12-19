@@ -49,7 +49,7 @@ test('publier une demande O+ à Casablanca alerte uniquement Amine', function ()
 
     publishOPositive()->assertCreated()->assertJsonPath('notified_count', 1);
 
-    $alert = Notification::sole();
+    $alert = Notification::where('type', NotificationType::NeedAlert)->sole();
     expect($alert->user_id)->toBe($this->amine->id)
         ->and($alert->type)->toBe(NotificationType::NeedAlert)
         ->and($alert->message)->toContain('O+')->toContain('Centre de Casablanca');
@@ -58,7 +58,7 @@ test('publier une demande O+ à Casablanca alerte uniquement Amine', function ()
 test('Salma n\'est pas alertée : dernier don trop récent', function () {
     Sanctum::actingAs($this->manager);
     publishOPositive();
-    expect(Notification::where('user_id', $this->salma->id)->exists())->toBeFalse();
+    expect(Notification::where('user_id', $this->salma->id)->where('type', NotificationType::NeedAlert)->exists())->toBeFalse();
 });
 
 test('Youssef n\'est pas alerté : mauvais groupe', function () {
@@ -96,7 +96,9 @@ test('relancer l\'envoi ne crée pas de doublon', function () {
 
     NotifyEligibleDonors::dispatchSync($need);
 
-    expect(Notification::count())->toBe(1)
+    // 1 alerte (Amine) + 1 message de relais (Salma) ; notified_count ne compte que les alertes
+    expect(Notification::count())->toBe(2)
+        ->and(Notification::where('type', NotificationType::NeedAlert)->count())->toBe(1)
         ->and($need->refresh()->notified_count)->toBe(1);
 });
 

@@ -20,6 +20,8 @@ class EligibilityController extends Controller
 
         return response()->json([
             'eligible' => $eligibility->isEligible($donor, now()),
+            // null si éligible ; 'delai' (dernier don trop récent), 'age' ou 'profil'
+            'reason' => $eligibility->ineligibilityReason($donor, now()),
             'next_possible_date' => $next?->toDateString(),
             'last_donation_at' => $last ? substr((string) $last, 0, 10) : null,
         ]);

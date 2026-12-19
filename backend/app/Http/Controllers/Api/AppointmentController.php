@@ -39,7 +39,7 @@ class AppointmentController extends Controller
 
     /**
      * Réserve une place. Refus (422) si : créneau passé ou complet, donneur non éligible
-     * à cette date, rendez-vous déjà prévu, ou demande liée close / d'un autre centre.
+     * aujourd'hui (délai depuis le dernier don) ou à la date du créneau, rendez-vous déjà prévu, ou demande liée close / d'un autre centre.
      */
     public function store(Request $request, EligibilityService $eligibility): JsonResponse
     {
@@ -68,11 +68,15 @@ class AppointmentController extends Controller
             }
         }
 
-        // Règles fixes de Laravel (US12) : âge et délai depuis le dernier don, à la date du créneau
-        if (! $eligibility->isEligible($donor, $slot->starts_at)) {
-            $next = $eligibility->nextPossibleDate($donor);
+        // Règles fixes de Laravel (US12) : un donneur non éligible AUJOURD'HUI ne peut rien réserver
+        // (don ou campagne), même pour un créneau lointain. Dès que son délai est écoulé, il réserve
+        // comme d'habitude. On vérifie aussi la date du créneau (ex. 65 ans atteints avant ce jour-là).
+        $reason = $eligibility->ineligibilityReason($donor, now())
+            ?? $eligibility->ineligibilityReason($donor, $slot->starts_at);
+        if ($reason !== null) {
+            $next = $reason === 'delai' ? $eligibility->nextPossibleDate($donor) : null;
             $this->refuse('slot_id', $next
-                ? 'Vous ne pouvez pas encore donner à cette date. Prochain don possible le '.$next->format('d/m/Y').'.'
+                ? "Vous n'êtes pas encore éligible au don. Prochain don possible le ".$next->format('d/m/Y').'.'
                 : "Vous ne remplissez pas les conditions d'âge pour donner.");
         }
 

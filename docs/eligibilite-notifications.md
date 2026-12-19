@@ -97,3 +97,10 @@ Un test par ligne du tableau ci-dessus, plus :
 - la publication d'une demande crée exactement 1 notification pour Amine ;
 - republier ou modifier la demande ne recrée pas de doublon ;
 - un donneur non éligible reçoit une erreur 422 quand il essaie de réserver.
+
+
+## Donneur en pause (non éligible pour une période)
+
+- **Réservation bloquée** : `POST /api/appointments` refuse (422, champ `slot_id`) tout donneur non éligible **aujourd'hui**, pour un don comme pour une campagne, même si le créneau est lointain. Aucune tâche planifiée : l'accès revient tout seul quand `nextPossibleDate()` est atteinte.
+- **Message « passez le mot »** : à la publication d'une demande, `NotifyEligibleDonors` envoie une notification `relais_besoin` aux donneurs du même groupe (et de la même ville) dont les alertes sont activées, qui ont déjà donné, ont l'âge requis et **ne sont pas éligibles aujourd'hui**. Ceux qui seront éligibles avant la date limite reçoivent l'alerte normale (`alerte_besoin`) à la place. Le relais n'est pas compté dans `notified_count`.
+- `GET /api/slots` renvoie `meta.can_book` et `meta.next_possible_date` ; `GET /api/my/eligibility` renvoie `reason`.
