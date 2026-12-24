@@ -1,0 +1,5 @@
+# TimesFM 2.0.2 = la version du paquet qui contient le modèle TimesFM 2.5 (licence Apache-2.0).
+# Ne pas passer à 3.x : API différente et poids sous licence non commerciale.
+timesfm[torch]==2.0.2
+fastapi>=0.115,<1
+uvicorn>=0.30,<1

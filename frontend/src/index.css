@@ -1,0 +1,39 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+@import "tailwindcss";
+
+/*
+  Design system : toutes les couleurs sont définies ici, une seule fois.
+  Dans les pages, utiliser les classes Tailwind générées (bg-blood-600, text-ink-900,
+  border-line, rounded-card…) et jamais un code couleur en dur.
+*/
+@theme {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-blood-600: #C62828;  --color-blood-800: #8B1A1A;  --color-blood-50: #FDECEC;
+  --color-ink-900: #1F2937;    --color-ink-500: #6B7280;    --color-line: #E5E7EB;
+  --color-sky-50: #EAF4FB;     --color-page: #FAFAFA;
+  --color-ok-50: #E8F5E9;      --color-ok-700: #2E7D32;
+  --color-warn-50: #FEF3C7;    --color-warn-700: #92400E;
+  --color-chart-gray: #9CA3AF;
+  --radius-card: 14px;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body {
+  background-color: var(--color-page);
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
+}
+
+
+/* Harmonisation des champs remplis automatiquement par le navigateur */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-text-fill-color: #14262e !important;
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+  caret-color: #14262e;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
