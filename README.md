@@ -105,7 +105,7 @@ Les commandes suivantes sont à exécuter depuis la racine du dépôt. Adaptez l
 ### 1. Cloner le dépôt
 
 ```bash
-git clone <URL_DU_DEPOT>
+git clone <https://github.com/AyaLahlifi/bloodlink-ai.git>
 cd bloodlink-ai
 ```
 
@@ -249,8 +249,6 @@ Les principales routes couvrent l'authentification, les profils, les besoins, le
 Pour un déploiement réel, il faudra notamment configurer HTTPS, désactiver le mode debug, protéger les secrets et faire valider les règles métier et médicales par les professionnels compétents.
 
 ## Équipe du projet
-
-Projet réalisé en binôme dans le cadre du module **Développement Web — GDS2**, année universitaire **2026–2027**, à l'Université Mohammed VI des Sciences et de la Santé.
 
 | Membre | Contribution principale |
 |---|---|
