@@ -105,7 +105,7 @@ Les commandes suivantes sont à exécuter depuis la racine du dépôt. Adaptez l
 ### 1. Cloner le dépôt
 
 ```bash
-git clone <https://github.com/AyaLahlifi/bloodlink-ai.git>
+git clone https://github.com/AyaLahlifi/bloodlink-ai.git
 cd bloodlink-ai
 ```
 
