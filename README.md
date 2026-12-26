@@ -1,140 +1,110 @@
+<div align="center">
+
+<img src="docs/logo.png" alt="Logo BloodLink AI" width="140" />
+
 # BloodLink AI
 
-**Plateforme web de gestion et de coordination des dons de sang, assistée par l'intelligence artificielle.**
+### Le bon donneur, au bon centre, au bon moment.
 
-BloodLink AI met en relation les centres de transfusion et les donneurs. La plateforme permet de suivre les stocks de sang, publier des besoins urgents, notifier les donneurs éligibles et organiser les rendez-vous de don. Elle intègre également des fonctions d'assistance par IA pour la rédaction des alertes et la prévision de la demande.
+Plateforme web qui relie les centres de transfusion aux donneurs de sang,<br/>
+avec une IA qui aide à **rédiger les alertes** et à **prévoir la demande**.
 
-> **Projet académique — prototype de démonstration.** Les données utilisées sont fictives. Les règles d'éligibilité sont des règles de démonstration : l'aptitude réelle au don doit être confirmée par le centre. L'IA n'effectue aucune décision médicale.
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
+![Tailwind](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Gemini](https://img.shields.io/badge/IA-Gemini-8E75B2?logo=googlegemini&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-TimesFM-009688?logo=fastapi&logoColor=white)
 
-## Fonctionnalités principales
+[Le problème](#-le-problème) · [Fonctionnalités](#-fonctionnalités) · [Démarrage rapide](#-démarrage-rapide) · [Comptes de démo](#-comptes-de-démo) · [Architecture](#-architecture) · [Équipe](#-équipe)
 
-- **Gestion des stocks :** suivi des quantités par groupe sanguin et seuils d'alerte.
-- **Besoins urgents :** publication de demandes par les responsables des centres.
-- **Mobilisation des donneurs :** recherche et notification des donneurs répondant aux critères de la demande.
-- **Rendez-vous :** consultation des créneaux disponibles et réservation par les donneurs.
-- **Suivi des dons :** gestion des rendez-vous par le personnel du centre, enregistrement des dons et mise à jour des stocks.
-- **Campagnes :** publication et consultation des campagnes de don.
-- **Tableaux de bord :** indicateurs pour le suivi de l'activité des centres.
-- **Assistance IA :** proposition de textes d'alerte via l'API Gemini.
-- **Prévisions :** estimation de la demande de sang pour les trois prochains jours avec TimesFM, via un service Python. Un mécanisme de repli est prévu si le service de prévision est indisponible.
-- **Gestion des accès :** espaces adaptés aux visiteurs, donneurs, responsables, personnels médicaux et administrateurs.
+</div>
 
-## Technologies
+---
 
-| Couche | Technologies |
+## 🩸 Le problème
+
+Un centre de transfusion manque de sang **O−** ce matin. Aujourd'hui, il faut appeler les donneurs un par un, sans savoir lesquels sont compatibles, disponibles ou **autorisés à donner** (délai depuis leur dernier don).
+
+**BloodLink AI** règle ça en quelques clics :
+
+```
+ Stock bas ──► Le centre publie un besoin ──► Seuls les donneurs éligibles sont notifiés
+                                                   │
+ Stock mis à jour ◄── Le don est enregistré ◄── Le donneur réserve un créneau
+```
+
+> ⚠️ **Projet académique (prototype).** Toutes les données sont fictives. Les règles d'éligibilité sont simplifiées et l'IA ne prend **aucune décision médicale**.
+
+---
+
+## ✨ Fonctionnalités
+
+| | Fonctionnalité | En bref |
+|:-:|---|---|
+| 📦 | **Stocks** | Quantités par groupe sanguin (8 groupes) et seuils d'alerte par centre |
+| 🚨 | **Besoins urgents** | Le responsable publie une demande, les donneurs compatibles sont notifiés |
+| ✅ | **Éligibilité** | Le donneur voit son statut ; s'il est en pause, il ne peut pas réserver mais peut **partager l'appel** à ses proches |
+| 📅 | **Rendez-vous** | Créneaux disponibles, réservation par le donneur, suivi par le personnel médical |
+| 💉 | **Dons** | Enregistrement du don et mise à jour automatique du stock |
+| 📣 | **Campagnes** | Publication et consultation des campagnes de collecte |
+| 📊 | **Tableaux de bord** | Indicateurs et graphiques pour suivre l'activité |
+| ✍️ | **IA : rédaction** | Gemini propose un message d'alerte clair à partir du besoin |
+| 📈 | **IA : prévision** | TimesFM estime la demande des 3 prochains jours (avec repli si le service est arrêté) |
+
+### 👥 Qui fait quoi ?
+
+| Rôle | Ce qu'il peut faire |
 |---|---|
-| Backend | PHP 8.4, Laravel 13, Laravel Sanctum, Eloquent |
-| Base de données | MySQL 8 |
-| Frontend | React 19, Vite, Tailwind CSS 4, React Router, Axios, Recharts |
-| IA — rédaction | API Gemini |
-| IA — prévision | Python, FastAPI, TimesFM 2.5, PyTorch |
-| Outils | Git, GitHub, VS Code, Figma |
+| 🌍 **Visiteur** | Consulter les campagnes et créer un compte donneur |
+| 🧑 **Donneur** | Voir son éligibilité, ses notifications, réserver un créneau, consulter son historique |
+| 🏥 **Responsable de centre** | Gérer les stocks, publier les besoins (avec l'aide de l'IA), enregistrer les dons, voir les prévisions |
+| 🩺 **Personnel médical** | Gérer les rendez-vous et enregistrer les dons |
+| 🛡️ **Administrateur** | Gérer les centres et les utilisateurs |
 
-## Architecture et fonctionnement
+---
 
-BloodLink AI suit une architecture client-serveur. Les utilisateurs interagissent avec l'interface React ; le backend Laravel traite les demandes, applique les règles métier et communique avec la base de données ainsi qu'avec les services d'IA.
+## 🚀 Démarrage rapide
 
-### Schéma global de l'application
+### Prérequis
 
-```mermaid
-flowchart TD
-    U["Utilisateurs<br/>Donneurs · Centres de transfusion · Administrateurs"]
-    FE["Frontend React<br/>Interface web"]
-    API["Backend Laravel<br/>API REST"]
-    AUTH["Laravel Sanctum<br/>Authentification et protection des routes"]
-    LOGIC["Logique métier<br/>Besoins · Stocks · Donneurs · Rendez-vous · Dons"]
-    DB[("Base de données MySQL<br/>Utilisateurs · Stocks · Besoins · Rendez-vous · Dons")]
-    GEM["API Gemini<br/>Aide à la rédaction des alertes"]
-    TS["Service Python FastAPI<br/>TimesFM — prévision de la demande"]
-    OUT["Résultats affichés dans React<br/>Tableaux de bord · Alertes · Prévisions · Suivi"]
+- **PHP 8.3+** et **Composer** (par exemple avec [Laravel Herd](https://herd.laravel.com))
+- **MySQL 8**
+- **Node.js** et **npm**
+- *(Optionnel)* **Python 3.10+** pour le service de prévision
+- *(Optionnel)* une **clé API Gemini** pour la rédaction des alertes
 
-    U --> FE
-    FE <-->|"Requêtes et réponses HTTP / JSON"| API
-    API --> AUTH
-    AUTH --> LOGIC
-    LOGIC <-->|"Lecture / écriture via Eloquent"| DB
-    LOGIC -->|"Génération de texte"| GEM
-    LOGIC -->|"Demande de prévision"| TS
-    GEM --> API
-    TS --> API
-    API --> OUT
-    OUT --> FE
-    FE --> U
-```
-
-### Déroulement d'un scénario
-
-1. **Connexion :** l'utilisateur ouvre l'application React et s'authentifie. Laravel Sanctum protège les routes réservées aux utilisateurs connectés.
-2. **Envoi d'une demande :** le frontend transmet les informations à l'API Laravel au format JSON.
-3. **Traitement :** Laravel vérifie les données et les autorisations, puis exécute les règles métier liées aux stocks, aux besoins, aux donneurs ou aux rendez-vous.
-4. **Accès aux données :** Eloquent effectue les opérations nécessaires dans MySQL.
-5. **Assistance IA :** lorsque la fonctionnalité est sollicitée, Laravel communique avec Gemini pour proposer un texte d'alerte ou avec le service Python/TimesFM pour obtenir une prévision de la demande.
-6. **Retour :** Laravel renvoie une réponse à React, qui actualise l'interface et les tableaux de bord.
-
-### Exemple : traitement d'un besoin urgent en sang
-
-```mermaid
-flowchart TD
-    A["Un centre signale un besoin urgent"] --> B["Le backend Laravel reçoit la demande"]
-    B --> C["Validation des informations et des autorisations"]
-    C --> D["Consultation des stocks dans MySQL"]
-    D --> E["Recherche des donneurs correspondant aux critères"]
-    E --> F["Création et envoi des notifications"]
-    F --> G["Le donneur consulte l'alerte"]
-    G --> H["Il peut consulter les créneaux et demander un rendez-vous"]
-    H --> I["Le centre suit le rendez-vous et enregistre le don"]
-    I --> J["Mise à jour des données et des stocks"]
-```
-
-Le backend Laravel est le point central de traitement : il contrôle les accès, applique les règles métier et coordonne les échanges avec MySQL et les services d'IA. Eloquent est utilisé pour les opérations sur la base de données. Les clés secrètes des services externes doivent rester côté serveur et ne jamais être placées dans le code frontend.
-
-## Prérequis
-
-- PHP **8.3 ou supérieur** et Composer
-- MySQL **8**
-- Node.js et npm
-- Python **3.10 ou supérieur** et pip — uniquement pour le service de prévision
-- Une clé API Gemini — pour activer la génération des messages d'alerte
-
-Le projet a été développé notamment avec Laravel Herd sous Windows, MySQL Server et MySQL Workbench. XAMPP n'est pas nécessaire.
-
-## Installation et lancement
-
-Les commandes suivantes sont à exécuter depuis la racine du dépôt. Adaptez les identifiants MySQL à votre installation.
-
-### 1. Cloner le dépôt
+### 1. Cloner le projet
 
 ```bash
 git clone https://github.com/AyaLahlifi/bloodlink-ai.git
 cd bloodlink-ai
 ```
 
-### 2. Configurer la base de données
-
-Créez une base de données MySQL, par exemple :
+### 2. Créer la base de données
 
 ```sql
 CREATE DATABASE bloodlink CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-Créez un utilisateur MySQL et accordez-lui les droits sur cette base, ou utilisez un compte existant.
-
-### 3. Installer et configurer le backend Laravel
+### 3. Lancer le backend (Laravel)
 
 ```bash
 cd backend
 composer install
+cp .env.example .env        # puis remplir DB_USERNAME, DB_PASSWORD, AI_API_KEY
+php artisan key:generate
+php artisan migrate:fresh --seed
+php artisan serve           # ➜ http://localhost:8000
 ```
 
-Copiez `backend/.env.example` vers `backend/.env`, puis configurez au minimum les variables suivantes selon votre environnement :
+<details>
+<summary>📄 Variables importantes du fichier <code>backend/.env</code></summary>
 
 ```env
 APP_URL=http://localhost:8000
 FRONTEND_URL=http://localhost:5173
 
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
 DB_DATABASE=bloodlink
 DB_USERNAME=VOTRE_UTILISATEUR
 DB_PASSWORD=VOTRE_MOT_DE_PASSE
@@ -143,120 +113,141 @@ AI_API_KEY=VOTRE_CLE_GEMINI
 FORECAST_SERVICE_URL=http://127.0.0.1:8001
 ```
 
-Générez la clé Laravel et préparez la base :
+</details>
 
-```bash
-php artisan key:generate
-php artisan migrate --seed
-```
+### 4. Lancer le frontend (React)
 
-Lancez ensuite l'API :
-
-```bash
-php artisan serve
-```
-
-Par défaut, l'API est disponible à l'adresse `http://localhost:8000`.
-
-### 4. Installer et lancer le frontend React
-
-Dans un autre terminal :
+Dans un **deuxième terminal** :
 
 ```bash
 cd frontend
+cp .env.example .env        # VITE_API_URL=http://localhost:8000/api
 npm install
+npm run dev                 # ➜ http://localhost:5173
 ```
 
-Vérifiez que `frontend/.env` contient :
-
-```env
-VITE_API_URL=http://localhost:8000/api
-```
-
-Lancez Vite :
-
-```bash
-npm run dev
-```
-
-Le frontend est généralement accessible à l'adresse `http://localhost:5173`.
-
-### 5. (Optionnel) Lancer le service de prévision TimesFM
-
-Le service de prévision est indépendant du backend Laravel. Pour l'activer :
+### 5. *(Optionnel)* Lancer le service de prévision
 
 ```bash
 cd forecast-service
 python -m venv .venv
-```
-
-Activez l'environnement virtuel :
-
-```powershell
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
-```
-
-```bash
-# macOS / Linux
-source .venv/bin/activate
-```
-
-Installez les dépendances et démarrez le service :
-
-```bash
+.venv\Scripts\activate      # Windows  (macOS/Linux : source .venv/bin/activate)
 pip install -r requirements.txt
 uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 
-Au premier lancement, TimesFM télécharge les poids du modèle (environ 0,9 Go). Le chargement peut prendre du temps. L'endpoint de vérification est `http://127.0.0.1:8001/health`.
+Au premier lancement, TimesFM télécharge son modèle (environ 0,9 Go). Pour vérifier qu'il tourne : `http://127.0.0.1:8001/health`. Ensuite, générez les prévisions avec `php artisan forecasts:generate`.
 
-Si ce service n'est pas lancé, Laravel utilise le mécanisme de prévision de repli prévu par l'application.
+> 💡 **Sous Windows**, `setup-project.bat` fait les étapes 3 et 4 (installation et base de données) en un double-clic.
 
-## Tests et vérifications
+---
 
-Backend :
+## 🔑 Comptes de démo
 
-```bash
-cd backend
-php artisan test
-```
+Après `migrate:fresh --seed`, tous les comptes ont le mot de passe **`password`**.
 
-Frontend :
-
-```bash
-cd frontend
-npm run lint
-npm run build
-```
-
-## Documentation de l'API
-
-Le contrat d'API utilisé pour coordonner le backend et le frontend est disponible dans [`docs/API.md`](docs/API.md).
-
-Les principales routes couvrent l'authentification, les profils, les besoins, les stocks, les créneaux, les rendez-vous, les dons, les campagnes, les notifications, les tableaux de bord et les prévisions.
-
-## Sécurité et confidentialité
-
-- Authentification API avec Laravel Sanctum.
-- Autorisations contrôlées côté serveur selon le rôle de l'utilisateur.
-- Mots de passe hachés.
-- Validation des données reçues par l'API.
-- Configuration CORS limitée au frontend autorisé.
-- Secrets et clés API stockés dans les fichiers `.env`, qui ne doivent pas être publiés.
-- Le service de prévision reçoit des séries de quantités par groupe sanguin, sans données personnelles.
-
-Pour un déploiement réel, il faudra notamment configurer HTTPS, désactiver le mode debug, protéger les secrets et faire valider les règles métier et médicales par les professionnels compétents.
-
-## Équipe du projet
-
-| Membre | Contribution principale |
+| Rôle | Email |
 |---|---|
-| **Aya Lahlifi** | Backend Laravel, base de données, API REST, règles métier, sécurité et services IA |
-| **Fatimazahra Belhaiba** | Frontend React, composants et interfaces utilisateur |
+| 🛡️ Administrateur | `admin@bloodlink.test` |
+| 🏥 Responsable (Casablanca) | `sofia@bloodlink.test` |
+| 🏥 Responsable (Rabat) | `hamid@bloodlink.test` |
+| 🩺 Personnel médical (Casablanca) | `leila@bloodlink.test` |
+| 🧑 Donneur | `amine@bloodlink.test` · `salma@bloodlink.test` · `youssef@bloodlink.test` |
 
-**Encadrement :** Mme Meriem Mahdaoui.
+Les données de démo comprennent 6 centres, 40 donneurs et 30 jours d'historique de stock. Les dates dépendent du jour du seed : relancez-le avant chaque démo.
 
-## Licence et utilisation
+---
 
-Projet académique réalisé à des fins pédagogiques et de démonstration. Les données de démonstration ne représentent pas des données médicales réelles.
+## 🖼️ Aperçu
+
+<div align="center">
+
+| Accueil | Tableau de bord | Stocks |
+|:-:|:-:|:-:|
+| <img src="docs/maquettes/1-accueil-desktop.jpg" width="260" /> | <img src="docs/maquettes/3-dashboard-desktop.jpg" width="260" /> | <img src="docs/maquettes/5-stocks-desktop.jpg" width="260" /> |
+
+</div>
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    U["👤 Utilisateurs"] --> FE["⚛️ React + Vite<br/>Interface web"]
+    FE <-->|"JSON + jeton Sanctum"| API["🐘 Laravel<br/>API REST"]
+    API <-->|Eloquent| DB[("🗄️ MySQL")]
+    API -->|"Texte d'alerte"| GEM["✍️ Gemini"]
+    API -->|"Prévision"| TS["📈 FastAPI + TimesFM"]
+```
+
+**Laravel est le chef d'orchestre :** il vérifie qui est connecté et ce qu'il a le droit de faire, applique les règles métier, puis parle à MySQL et aux services d'IA. Le frontend n'appelle jamais l'IA directement, donc les clés API restent sur le serveur.
+
+### 🧰 Technologies
+
+| Couche | Outils |
+|---|---|
+| Frontend | React 19, Vite, Tailwind CSS 4, React Router, Axios, Recharts |
+| Backend | PHP, Laravel 13, Sanctum, Eloquent |
+| Base de données | MySQL 8 |
+| IA | API Gemini (rédaction), TimesFM 2.5 avec FastAPI et PyTorch (prévision) |
+| Outils | Git, GitHub, VS Code, Figma, Laravel Herd, MySQL Workbench |
+
+### 📁 Structure du dépôt
+
+```
+bloodlink-ai/
+├── backend/            # API Laravel : modèles, contrôleurs, règles métier, seeders
+├── frontend/           # Application React : pages par rôle (donor, manager, admin…)
+├── forecast-service/   # Microservice Python FastAPI + TimesFM
+├── docs/               # Contrat d'API, diagrammes, maquettes, livrables
+└── setup-project.bat   # Installation en un clic (Windows)
+```
+
+📚 Le contrat d'API est dans [`docs/API.md`](docs/API.md).
+
+---
+
+## 🔒 Sécurité
+
+- 🔐 Authentification par jeton **Laravel Sanctum** (jetons avec date d'expiration)
+- 🧂 Mots de passe hachés avec **bcrypt**
+- 🚦 Accès contrôlé **côté serveur** selon le rôle de l'utilisateur
+- 🧹 Validation de toutes les données reçues par l'API
+- 🌐 CORS limité au frontend autorisé et en-têtes de sécurité HTTP
+- 🙈 Secrets dans les fichiers `.env`, jamais publiés sur GitHub
+- 🕶️ Le service de prévision ne reçoit que des quantités, **aucune donnée personnelle**
+
+---
+
+## 🧪 Tests
+
+```bash
+cd backend  && php artisan test
+cd frontend && npm run lint && npm run build
+```
+
+---
+
+## 👩‍💻 Équipe
+
+<div align="center">
+
+| <img src="https://github.com/AyaLahlifi.png" width="80" style="border-radius:50%" /> | 👩‍🎨 |
+|:-:|:-:|
+| **Aya Lahlifi** | **Fatimazahra Belhaiba** |
+| Backend Laravel, base de données, API, sécurité, IA | Frontend React, composants et interfaces |
+
+**Encadrement :** Mme Meriem Mahdaoui<br/>
+
+</div>
+
+---
+
+<div align="center">
+
+Projet réalisé à des fins pédagogiques. Les données ne représentent aucun patient réel.
+
+**Un don de sang peut sauver jusqu'à trois vies.** ❤️
+
+</div>
