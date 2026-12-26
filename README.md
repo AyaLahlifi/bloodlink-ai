@@ -233,8 +233,6 @@ cd frontend && npm run lint && npm run build
 
 <div align="center">
 
-| <img src="https://github.com/AyaLahlifi.png" width="80" style="border-radius:50%" /> | 👩‍🎨 |
-|:-:|:-:|
 | **Aya Lahlifi** | **Fatimazahra Belhaiba** |
 | Backend Laravel, base de données, API, sécurité, IA | Frontend React, composants et interfaces |
 
