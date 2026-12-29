@@ -236,7 +236,6 @@ cd frontend && npm run lint && npm run build
 | **Aya Lahlifi** | Développeuse backend | Laravel, base de données MySQL, API REST, sécurité, intégration de l'IA |
 | **Fatimazahra Belhaiba** | Développeuse frontend | React, composants, interfaces utilisateur |
 
-**Encadrement :** Mme Meriem Mahdaoui
 
 ---
 
